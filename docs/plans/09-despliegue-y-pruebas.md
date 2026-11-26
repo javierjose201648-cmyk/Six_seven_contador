@@ -34,7 +34,10 @@ Uso estimado de una partida: ~120 peticiones a la API por jugador (una por segun
   - Cabecera `Content-Security-Policy` con `connect-src 'self' https://<proyecto>.supabase.co wss://<proyecto>.supabase.co` (Plan 08).
   - Cabeceras de caché largas para `/mediapipe/*` (el modelo pesa ~9 MB: que se descargue una sola vez).
 - **Build:** Vercel detecta Vite y corre `npm run build`, que ya corre `prebuild` (copia el WASM de MediaPipe) y `typecheck`. Los `.task` ya están en el repositorio.
-- **Despliegue automático:** conectar el repositorio de GitHub a Vercel. Cada *push* a `master` publica en producción; cada rama o PR tiene su URL de vista previa.
+- **Repositorio que se despliega:** el fork del dueño, **`javierjose201648-cmyk/Six_seven_contador`** (https://github.com/javierjose201648-cmyk/Six_seven_contador). En Vercel se importa **ese** repositorio, no el original.
+  - En el repositorio local, `origin` apunta al fork (ahí va `git push`) y `upstream` al original (`Etor23/Six_seven_contador`), solo para traer cambios con `git pull upstream master`.
+  - No conectar Vercel a `Etor23/Six_seven_contador`: está en otra cuenta y el dueño no lo administra.
+- **Despliegue automático:** conectar el fork a Vercel. Cada *push* a `master` del fork publica en producción; cada rama o PR tiene su URL de vista previa.
 - **Región de la función:** la misma región que el proyecto de Supabase (por ejemplo, `iad1` con Supabase en `us-east-1`) para que cada consulta tarde poco.
 - La conexión a Postgres usa el **pooler de Supabase en modo transacción** (puerto 6543), porque las funciones abren muchas conexiones cortas. Con `postgres.js`: `prepare: false`.
 
