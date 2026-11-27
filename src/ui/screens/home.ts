@@ -1,5 +1,4 @@
 import { signOut } from '../../app/account';
-import { devMatchForm } from '../components/devMatch';
 import { presenceDot } from '../components/presenceDot';
 import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
@@ -13,15 +12,15 @@ export const homeScreen: Screen = (root, { store, navigate }) => {
   let record = recordList(user.wins, user.losses, user.draws);
   const dot = presenceDot(store, user.id);
   const profile = link(STRINGS.myProfile, PATHS.profile(user.username));
-  const dev = devMatchForm(store);
+  const battle = link(STRINGS.randomBattle, PATHS.queue, 'button primary big');
   root.append(
     el('main', { class: 'card center' }, [
       el('h1', {}, [user.username]),
       dot.element,
       record,
-      link(STRINGS.practice, PATHS.practice, 'button primary'),
+      battle,
+      link(STRINGS.practice, PATHS.practice, 'button'),
       link(STRINGS.cameraCheck, PATHS.camera),
-      dev.element,
       profile,
       button(STRINGS.signOut, () => {
         void signOut(store).then(() => navigate(PATHS.welcome));
@@ -32,10 +31,15 @@ export const homeScreen: Screen = (root, { store, navigate }) => {
   let shown = user;
   const update = (): void => {
     const { user: now, browserOnline } = store.get();
-    // The profile needs the network; a link without href cannot be followed.
-    if (browserOnline) profile.setAttribute('href', PATHS.profile(user.username));
-    else profile.removeAttribute('href');
-    profile.setAttribute('aria-disabled', String(!browserOnline));
+    // These need the network; a link without href cannot be followed.
+    for (const [element, path] of [
+      [profile, PATHS.profile(user.username)],
+      [battle, PATHS.queue],
+    ] as const) {
+      if (browserOnline) element.setAttribute('href', path);
+      else element.removeAttribute('href');
+      element.setAttribute('aria-disabled', String(!browserOnline));
+    }
     if (!now || now === shown) return;
     shown = now;
     const next = recordList(now.wins, now.losses, now.draws);
@@ -48,6 +52,5 @@ export const homeScreen: Screen = (root, { store, navigate }) => {
   return () => {
     unsubscribe();
     dot.release();
-    dev.release();
   };
 };

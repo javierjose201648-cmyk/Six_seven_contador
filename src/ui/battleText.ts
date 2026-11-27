@@ -9,6 +9,12 @@ export function formatTimer(msLeft: number): string {
   return `0:${String(seconds).padStart(2, '0')}`;
 }
 
+/** Time spent waiting for a rival: `0:07`, `2:30`. */
+export function formatWait(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 /** Under the "opponent left" notice. */
 export function frozenHint(myCount: number, frozenScore: number): string {
   return myCount > frozenScore ? '¡Vas ganando!' : `Supera sus ${frozenScore} para ganar`;

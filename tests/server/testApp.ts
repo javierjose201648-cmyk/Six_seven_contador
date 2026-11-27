@@ -70,7 +70,7 @@ const SUPABASE_STAND_IN = `
 `;
 
 /** An in-process Postgres with the real migrations over the stand-in of Supabase. */
-export async function createTestApp({ devRoutes = false } = {}) {
+export async function createTestApp() {
   const pg = new PGlite();
   await pg.exec(SUPABASE_STAND_IN);
   for (const file of readdirSync(MIGRATIONS).sort()) {
@@ -80,6 +80,6 @@ export async function createTestApp({ devRoutes = false } = {}) {
   const auth = new FakeAuth(pg);
   const notifier = new FakeNotifier();
   const clock = { now: Date.parse('2026-01-01T00:00:00Z') };
-  const app = createApp(() => ({ db, auth, notifier, now: () => clock.now, devRoutes }));
+  const app = createApp(() => ({ db, auth, notifier, now: () => clock.now }));
   return { app, auth, db, pg, notifier, clock };
 }

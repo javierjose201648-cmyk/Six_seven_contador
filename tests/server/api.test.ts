@@ -105,7 +105,6 @@ describe('GET /api/me', () => {
     expect(await response.json()).toMatchObject({
       user: { username: 'Pepe_67' },
       activeMatch: null,
-      devTools: false,
     });
   });
 

@@ -8,7 +8,9 @@ import type { MatchEffect, MatchMode, MatchState, PlayerEvent } from '../../shar
 import { outcomeFor, recordChange } from '../../shared/matchResult.js';
 import type { PlayerIndex } from '../../shared/matchResult.js';
 import type { MatchDto, UserNotice } from '../../shared/protocol.js';
+import { returnsToQueue } from '../../shared/queueRules.js';
 import { findActiveMatchId, findMatch, lockMatch, toColumns, toState } from '../db/matchesRepo.js';
+import { removeEntries, saveEntry } from '../db/queueRepo.js';
 import { matches, profiles } from '../db/schema.js';
 import type { MatchRow, Profile } from '../db/schema.js';
 import type { Db } from '../db/types.js';
@@ -50,6 +52,26 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     }
   }
 
+  /**
+   * Back to the line for whoever was ready in a random match that the other never joined. Counted as
+   * seen no later than the deadline, so a match closed long after does not bring a ghost back.
+   */
+  async function requeue(tx: Db, row: MatchRow, state: MatchState): Promise<void> {
+    const ids = playerIds(row);
+    const queuedAt = [row.player1QueuedAt, row.player2QueuedAt];
+    for (const index of [0, 1] as const) {
+      const joined = queuedAt[index];
+      const ready = state.players[index].ready;
+      if (!joined || !returnsToQueue(row.mode, state.endReason, ready)) continue;
+      await saveEntry(tx, {
+        userId: ids[index],
+        joinedAt: joined.getTime(),
+        lastSeenAt: Math.min(now(), state.readyDeadline),
+        lastOpponentId: ids[index === 0 ? 1 : 0],
+      });
+    }
+  }
+
   /** `event` null only applies the deadlines. Null if the match is not this user's. */
   async function applyEvent(
     matchId: string,
@@ -71,6 +93,7 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
       );
       await tx.update(matches).set(toColumns(state)).where(eq(matches.id, matchId));
       if (effects.some((effect) => effect.type === 'ended')) await addToRecords(tx, row, state);
+      if (effects.some((effect) => effect.type === 'cancelled')) await requeue(tx, row, state);
       return { row, state, effects };
     });
   }
@@ -173,36 +196,45 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     return match && !isOver(match.status) ? id : null;
   }
 
-  /** Null when one of the two is already in a match. */
-  async function create(
-    firstId: string,
-    secondId: string,
+  /**
+   * Creates a match inside the caller's transaction and takes both out of the queue. Null when one of
+   * the two is already in a match. Call `announce` once the transaction has committed.
+   */
+  async function insert(
+    tx: Db,
+    ids: [string, string],
     mode: MatchMode,
-  ): Promise<string | null> {
-    // A match that everybody left stays open until somebody asks about it.
-    await activeMatchId(firstId);
-    await activeMatchId(secondId);
+    queuedAt: [number, number] | null,
+  ): Promise<MatchRow | null> {
+    // Locking both profiles makes two simultaneous creations wait for each other.
+    await tx
+      .select({ id: profiles.id })
+      .from(profiles)
+      .where(inArray(profiles.id, ids))
+      .orderBy(profiles.id)
+      .for('update');
+    for (const id of ids) {
+      if (await findActiveMatchId(tx, id)) return null;
+    }
+    const created = now();
+    const rows = await tx
+      .insert(matches)
+      .values({
+        mode,
+        player1Id: ids[0],
+        player2Id: ids[1],
+        player1QueuedAt: queuedAt ? new Date(queuedAt[0]) : null,
+        player2QueuedAt: queuedAt ? new Date(queuedAt[1]) : null,
+        createdAt: new Date(created),
+        ...toColumns(newMatch(created)),
+      })
+      .returning();
+    await removeEntries(tx, ids);
+    return rows[0]!;
+  }
 
-    const state = newMatch(now());
-    const row = await db.transaction(async (tx): Promise<MatchRow | null> => {
-      // Locking both profiles makes two simultaneous creations wait for each other.
-      await tx
-        .select({ id: profiles.id })
-        .from(profiles)
-        .where(inArray(profiles.id, [firstId, secondId]))
-        .orderBy(profiles.id)
-        .for('update');
-      for (const id of [firstId, secondId]) {
-        if (await findActiveMatchId(tx, id)) return null;
-      }
-      const rows = await tx
-        .insert(matches)
-        .values({ mode, player1Id: firstId, player2Id: secondId, ...toColumns(state) })
-        .returning();
-      return rows[0]!;
-    });
-    if (!row) return null;
-
+  /** Tells both players that they have a match. */
+  async function announce(row: MatchRow): Promise<void> {
     const players = await profilesOf(row);
     await Promise.all(
       ([0, 1] as const).map((index) => {
@@ -210,13 +242,12 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
         return notifier.toUser(playerIds(row)[index], {
           type: 'match.found',
           matchId: row.id,
-          mode,
+          mode: row.mode,
           opponent: { username: opponent.username, wins: opponent.wins },
-          readyDeadline: state.readyDeadline,
+          readyDeadline: row.readyDeadline.getTime(),
         });
       }),
     );
-    return row.id;
   }
 
   /** The current state, applying whatever deadlines passed. */
@@ -227,7 +258,7 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     return handle(matchId, userId, null);
   }
 
-  return { get, handle, activeMatchId, create };
+  return { get, handle, activeMatchId, insert, announce };
 }
 
 export type MatchService = ReturnType<typeof createMatchService>;

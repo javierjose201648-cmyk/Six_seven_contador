@@ -45,13 +45,14 @@ export const STRINGS = {
   cancel: 'Cancelar',
   cancelled: 'La partida se canceló',
   against: 'Contra',
-  devOpponent: 'Partida de prueba (solo desarrollo): nombre del rival',
-  devChallenge: 'Empezar partida de prueba',
-  checkCameraFirst: 'Primero revisa tu cámara.',
+  randomBattle: 'Batalla aleatoria',
+  anotherRandom: 'Otra batalla aleatoria',
+  searching: 'Buscando rival…',
+  fewPlayers: 'Hay pocos jugadores ahora. Seguimos buscando.',
+  queueRetrying: 'No se pudo contactar al servidor. Reintentando…',
 } as const;
 
 const ERRORS: Record<ClientErrorCode, string> = {
-  match_busy: 'Uno de los dos ya está en una partida',
   invalid_username: `Ese nombre no se puede usar. ${STRINGS.usernameHint}`,
   weak_password: STRINGS.passwordHint,
   username_taken: 'Ese nombre ya está ocupado',

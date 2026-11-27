@@ -1,3 +1,4 @@
+import { returnsToQueue } from '../../../shared/queueRules';
 import { refreshAccount } from '../../app/account';
 import { startBattle } from '../../app/battleController';
 import { leaveWarning } from '../battleText';
@@ -32,12 +33,13 @@ export function battleScreen(matchId: string): Screen {
         closeDialog();
         root.replaceChildren(el('main', { class: 'card center' }, [el('p', {}, [message])]));
       },
-      onOver() {
+      onOver(match) {
         closeDialog();
         store.set({ activeMatchId: null });
         void refreshAccount(store);
         // Replace: going back must not return to a finished battle.
-        location.replace(PATHS.result(matchId));
+        const waitAgain = returnsToQueue(match.mode, match.endReason, match.you.ready);
+        location.replace(waitAgain ? PATHS.queue : PATHS.result(matchId));
       },
       onGone() {
         store.set({ activeMatchId: null });

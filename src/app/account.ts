@@ -9,8 +9,8 @@ export async function loadAccount(store: Store): Promise<void> {
       store.set({ status: 'ready', user: null });
       return;
     }
-    const { user, activeMatch, devTools } = await api.me();
-    store.set({ status: 'ready', user, activeMatchId: activeMatch?.id ?? null, devTools });
+    const { user, activeMatch } = await api.me();
+    store.set({ status: 'ready', user, activeMatchId: activeMatch?.id ?? null });
   } catch (error) {
     console.error(error);
     // A rejected or orphaned session is useless: drop it. Anything else can be retried.
@@ -28,9 +28,9 @@ export async function refreshAccount(store: Store): Promise<void> {
   const id = store.get().user?.id;
   if (!id) return;
   try {
-    const { user, activeMatch, devTools } = await api.me();
+    const { user, activeMatch } = await api.me();
     if (store.get().user?.id !== id) return;
-    store.set({ user, activeMatchId: activeMatch?.id ?? null, devTools });
+    store.set({ user, activeMatchId: activeMatch?.id ?? null });
   } catch (error) {
     console.warn(error);
     if (error instanceof ClientError && error.code === 'unauthorized') await signOut(store);

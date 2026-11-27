@@ -67,6 +67,12 @@ export const COLLECTING_POLL_MS = 1000;
 /** The timer turns red for the last stretch. */
 export const TIMER_WARNING_MS = 10_000;
 
+// --- Random battle queue (Plan 05) ---
+/** After waiting this long, the screen says there are few players. */
+export const QUEUE_LONG_WAIT_MS = 120_000;
+/** How often the waiting time on screen is redrawn. */
+export const QUEUE_CLOCK_MS = 500;
+
 // --- Measurement ---
 /** Sliding window used by the fps meters. */
 export const METER_WINDOW_MS = 1000;

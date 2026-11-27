@@ -48,7 +48,6 @@ Uso estimado de una partida: ~120 peticiones a la API por jugador (una por segun
 | `VITE_SUPABASE_ANON_KEY` | Vercel (todas) y `.env.local` | Pública; RLS la limita |
 | `SUPABASE_SERVICE_ROLE_KEY` | Solo Vercel y `.env.local` | **Secreta.** Nunca con `VITE_` |
 | `DATABASE_URL` | Solo Vercel y `.env.local` | **Secreta.** URL del pooler |
-| `ENABLE_DEV_ROUTES` | Solo en desarrollo y vistas previas | Activa `POST /api/dev/match` (Plan 04). Nunca en producción |
 
 Producción usa un proyecto de Supabase y desarrollo/vistas previas otro (los 2 gratuitos).
 

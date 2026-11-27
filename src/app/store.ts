@@ -13,8 +13,6 @@ export interface AppState {
   syncCount: number;
   /** The unfinished match I am in: the router takes me to it. */
   activeMatchId: string | null;
-  /** The temporary development routes are on. */
-  devTools: boolean;
   /** The camera passed its check during this visit. */
   cameraChecked: boolean;
 }
@@ -27,7 +25,6 @@ export const initialState = (browserOnline: boolean): AppState => ({
   onlineIds: new Set(),
   syncCount: 0,
   activeMatchId: null,
-  devTools: false,
   cameraChecked: false,
 });
 

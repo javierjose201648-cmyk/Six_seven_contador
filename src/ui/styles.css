@@ -240,16 +240,31 @@ dialog::backdrop {
   color: var(--error);
 }
 
-.dev {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem 0;
-  border-block: 1px dashed var(--border);
+.button.big {
+  font-size: 1.25rem;
+  padding: 1rem;
 }
 
-.dev[hidden] {
-  display: none;
+.spinner {
+  align-self: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 0.4rem solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 4s;
+  }
 }
 
 .score {

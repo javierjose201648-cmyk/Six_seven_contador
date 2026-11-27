@@ -7,7 +7,8 @@ export type Route =
   | { name: 'home' }
   | { name: 'profile'; username: string }
   | { name: 'practice' }
-  | { name: 'camera' }
+  | { name: 'camera'; next: 'home' | 'queue' }
+  | { name: 'queue' }
   | { name: 'battle'; id: string }
   | { name: 'result'; id: string };
 
@@ -19,6 +20,9 @@ export const PATHS = {
   practice: '#/practica',
   profile: (username: string) => `#/perfil/${encodeURIComponent(username)}`,
   camera: '#/camara',
+  /** Camera check that goes on to the queue. */
+  cameraThenQueue: '#/camara/cola',
+  queue: '#/cola',
   battle: (id: string) => `#/batalla/${id}`,
   result: (id: string) => `#/resultado/${id}`,
 } as const;
@@ -41,7 +45,9 @@ export function parseRoute(hash: string): Route {
         ? { name: 'profile', username: second }
         : { name: 'home' };
     case 'camara':
-      return { name: 'camera' };
+      return { name: 'camera', next: second === 'cola' ? 'queue' : 'home' };
+    case 'cola':
+      return { name: 'queue' };
     case 'batalla':
       return MATCH_ID.test(second) ? { name: 'battle', id: second } : { name: 'home' };
     case 'resultado':
@@ -71,6 +77,7 @@ export function redirectFor(route: Route, signedIn: boolean): string | null {
     case 'home':
     case 'profile':
     case 'camera':
+    case 'queue':
     case 'battle':
     case 'result':
       return signedIn ? null : PATHS.welcome;

@@ -18,6 +18,11 @@ export const ABANDON_AFTER_MS = 10_000;
 /** A final count is taken as such only this close to the end: client clocks are not exact. */
 export const FINAL_EARLY_TOLERANCE_MS = 1000;
 
+/** How often a player in the random queue says "still waiting". */
+export const QUEUE_HEARTBEAT_MS = 5000;
+/** Without a heartbeat for this long, they are out of the queue. */
+export const QUEUE_STALE_MS = 15_000;
+
 /**
  * Fastest believable counting, in six sevens per second. The fastest recording
  * (tests/fixtures/muy-rapida_26.json) holds 3 per second for 10 s; this is 50 % above it.

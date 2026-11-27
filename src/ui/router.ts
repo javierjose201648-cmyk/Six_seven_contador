@@ -10,6 +10,7 @@ import { loginScreen, registerScreen } from './screens/credentials';
 import { homeScreen } from './screens/home';
 import { practiceScreen } from './screens/practice';
 import { profileScreen } from './screens/profile';
+import { queueScreen } from './screens/queue';
 import { resultsScreen } from './screens/results';
 import type { Screen, ScreenContext } from './screens/types';
 import { welcomeScreen } from './screens/welcome';
@@ -30,7 +31,9 @@ function screenFor(route: Route): Screen {
     case 'practice':
       return practiceScreen;
     case 'camera':
-      return cameraCheckScreen;
+      return cameraCheckScreen(route.next);
+    case 'queue':
+      return queueScreen;
     case 'battle':
       return battleScreen(route.id);
     case 'result':

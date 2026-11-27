@@ -38,9 +38,15 @@ export interface MeResponse {
   user: UserDto;
   /** Lets the client return to a match after a reload. */
   activeMatch: { id: string } | null;
-  /** True only where the temporary development routes are on (never in production). */
-  devTools: boolean;
 }
+
+// --- Random battle queue (Plan 05) ---
+
+/**
+ * Answer of every queue route: either I already have a match, or I am waiting since `since` (server
+ * clock), or I am not in the queue.
+ */
+export type QueueResponse = { matched: { id: string } } | { waiting: { since: number } | null };
 
 // --- Matches (Plan 04) ---
 
@@ -74,13 +80,8 @@ export const scoreRequestSchema = z.object({ count: reportedCount, seq: z.int().
 export type ScoreRequest = z.infer<typeof scoreRequestSchema>;
 export const finalRequestSchema = z.object({ count: reportedCount });
 export type FinalRequest = z.infer<typeof finalRequestSchema>;
-export const devMatchRequestSchema = z.object({ opponent: z.string().min(1).max(USERNAME_MAX) });
-export interface DevMatchResponse {
-  matchId: string;
-}
 
 export const ERROR_CODES = [
-  'match_busy',
   'invalid_username',
   'weak_password',
   'username_taken',

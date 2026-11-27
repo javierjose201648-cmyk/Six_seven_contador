@@ -7,52 +7,29 @@ import {
   READY_TIMEOUT_MS,
 } from '../../shared/gameRules';
 import type { MatchDto, MeResponse } from '../../shared/protocol';
+import { matchIdOf, player, queue } from './players';
+import type { Player } from './players';
 import { createTestApp } from './testApp';
 
 const START = COUNTDOWN_LEAD_MS + COUNTDOWN_MS;
-
-interface Player {
-  id: string;
-  get(path: string): Promise<Response>;
-  post(path: string, body?: unknown): Promise<Response>;
-}
 
 let t: Awaited<ReturnType<typeof createTestApp>>;
 let ana: Player;
 let beto: Player;
 
-async function player(username: string): Promise<Player> {
-  const response = await t.app.request('/api/auth/register', {
-    method: 'POST',
-    body: JSON.stringify({ username, password: 'secreto123' }),
-  });
-  const { user } = (await response.json()) as { user: { id: string } };
-  const headers = { Authorization: `Bearer token-${user.id}`, 'Content-Type': 'application/json' };
-  return {
-    id: user.id,
-    get: async (path) => t.app.request(path, { headers }),
-    post: async (path, body) =>
-      t.app.request(path, {
-        method: 'POST',
-        headers,
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-  };
-}
-
 beforeEach(async () => {
-  t = await createTestApp({ devRoutes: true });
-  ana = await player('Ana_67');
-  beto = await player('Beto_67');
+  t = await createTestApp();
+  ana = await player(t, 'Ana_67');
+  beto = await player(t, 'Beto_67');
 });
 afterEach(async () => {
   await t.pg.close();
 });
 
+/** Ana waits in the random queue and Beto arrives: she is player 1. */
 async function createMatch(): Promise<string> {
-  const response = await ana.post('/api/dev/match', { opponent: 'beto_67' });
-  expect(response.status).toBe(201);
-  return ((await response.json()) as { matchId: string }).matchId;
+  await queue(ana, 'join');
+  return matchIdOf(await queue(beto, 'join'));
 }
 
 const view = async (response: Response) => (await response.json()) as MatchDto;
@@ -167,29 +144,10 @@ describe('a whole match', () => {
   });
 });
 
-describe('one match at a time', () => {
-  it('refuses a second match while one is open, and allows it after', async () => {
-    await createMatch();
-    const carla = await player('Carla_67');
-    expect((await carla.post('/api/dev/match', { opponent: 'Beto_67' })).status).toBe(409);
-    t.clock.now += READY_TIMEOUT_MS;
-    expect((await carla.post('/api/dev/match', { opponent: 'Beto_67' })).status).toBe(201);
-  });
-
-  it('creates only one of two simultaneous matches', async () => {
-    const carla = await player('Carla_67');
-    const responses = await Promise.all([
-      ana.post('/api/dev/match', { opponent: 'Beto_67' }),
-      carla.post('/api/dev/match', { opponent: 'Ana_67' }),
-    ]);
-    expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
-  });
-});
-
 describe('access', () => {
   it('hides a match from anybody else and from visitors', async () => {
     const id = await createMatch();
-    const carla = await player('Carla_67');
+    const carla = await player(t, 'Carla_67');
     expect((await carla.get(`/api/matches/${id}`)).status).toBe(404);
     expect((await carla.post(`/api/matches/${id}/leave`)).status).toBe(404);
     expect((await t.app.request(`/api/matches/${id}`)).status).toBe(401);
@@ -203,17 +161,5 @@ describe('access', () => {
       expect((await ana.post(`/api/matches/${id}/score`, body)).status).toBe(400);
     }
     expect((await ana.post(`/api/matches/${id}/final`, {})).status).toBe(400);
-  });
-
-  it('refuses a test match with oneself or with nobody', async () => {
-    expect((await ana.post('/api/dev/match', { opponent: 'Ana_67' })).status).toBe(400);
-    expect((await ana.post('/api/dev/match', { opponent: 'nadie' })).status).toBe(404);
-  });
-
-  it('has no test route unless it is turned on', async () => {
-    const off = await createTestApp();
-    const response = await off.app.request('/api/dev/match', { method: 'POST', body: '{}' });
-    expect(response.status).toBe(404);
-    await off.pg.close();
   });
 });

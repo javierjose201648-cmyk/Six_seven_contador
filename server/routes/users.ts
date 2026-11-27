@@ -13,7 +13,6 @@ export function userRoutes(deps: {
   db: Db;
   auth: AuthProvider;
   matches: MatchService;
-  devTools: boolean;
 }) {
   const app = new Hono<{ Variables: AuthVariables }>();
   const auth = requireAuth(deps.auth);
@@ -26,7 +25,6 @@ export function userRoutes(deps: {
     const response: MeResponse = {
       user: toUserDto(profile),
       activeMatch: matchId ? { id: matchId } : null,
-      devTools: deps.devTools,
     };
     return c.json(response);
   });

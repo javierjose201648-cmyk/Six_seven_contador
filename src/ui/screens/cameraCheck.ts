@@ -8,9 +8,17 @@ import { formatFps, Renderer } from '../../render/renderer';
 import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
 import { STRINGS } from '../strings';
-import type { Screen } from './types';
+import type { Screen, ScreenContext } from './types';
 
-export const cameraCheckScreen: Screen = (root, { store, navigate }) => {
+export function cameraCheckScreen(then: 'home' | 'queue'): Screen {
+  return (root, context) => mountCameraCheck(root, context, then);
+}
+
+function mountCameraCheck(
+  root: HTMLElement,
+  { store, navigate }: ScreenContext,
+  then: 'home' | 'queue',
+): () => void {
   const canvas = el('canvas', { id: 'stage', width: '1280', height: '720' });
   const renderer = new Renderer(canvas);
   const items = [STRINGS.checkCamera, STRINGS.checkDetector, STRINGS.checkBody].map((text) =>
@@ -21,7 +29,9 @@ export const cameraCheckScreen: Screen = (root, { store, navigate }) => {
     STRINGS.continue,
     () => {
       store.set({ cameraChecked: true });
-      navigate(PATHS.home);
+      // Replace on the way to the queue: going back from it must not return to the check.
+      if (then === 'queue') location.replace(PATHS.queue);
+      else navigate(PATHS.home);
     },
     'button primary',
   );
@@ -87,4 +97,4 @@ export const cameraCheckScreen: Screen = (root, { store, navigate }) => {
     left = true;
     stop();
   };
-};
+}

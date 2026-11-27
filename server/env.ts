@@ -17,7 +17,5 @@ export function depsFromEnv(): AppDeps {
     db: createDb(required('DATABASE_URL')),
     auth: createSupabaseAuthProvider(url, serviceRoleKey),
     notifier: createNotifier(url, serviceRoleKey),
-    // VERCEL_ENV is set by Vercel: production never gets them, whatever the variable says.
-    devRoutes: process.env.ENABLE_DEV_ROUTES === 'true' && process.env.VERCEL_ENV !== 'production',
   };
 }

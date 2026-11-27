@@ -156,7 +156,7 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 **Cómo quedó (código terminado; falta aplicar la migración en producción, desplegar y probar en dos laptops)**
 - **Antes de desplegar hay que aplicar `0004_matches.sql`** (desarrollo y producción): sin la tabla `matches`, `GET /api/me` falla y nadie puede entrar.
 - `0004_matches.sql` aplicada en desarrollo; `npm run check:realtime` pasa completo: los dos jugadores entran a `match:<id>` y se ven, el conteo en vivo llega al rival y un tercero no entra. Falta aplicarla en producción.
-- Partida de prueba: con `ENABLE_DEV_ROUTES=true` (en `.env.local` o en el entorno *Preview* de Vercel; en producción se ignora), Inicio muestra "Partida de prueba" después de pasar "Revisar cámara". En producción no hay forma de crear partidas hasta la Fase 7.
+- La partida de prueba (`POST /api/dev/match`) se quitó en la Fase 7: ahora las partidas se crean con "Batalla aleatoria".
 - `MAX_COUNT_RATE` = 4.5 por segundo (la serie más rápida de `tests/fixtures/` mantiene 3 por segundo) más un margen de 5 (`shared/gameRules.ts`).
 - Un usuario solo puede estar en una partida sin terminar: dos índices parciales y, al crearla, bloqueo de los dos perfiles.
 - El conteo final se acepta como tal desde 1 s antes del final, por el error del reloj del cliente.
@@ -185,11 +185,24 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - `shared/userActivity.ts`, `shared/queueRules.ts`, tabla `queue_entries`, emparejamiento con candado y latido.
 - Pendiente de la Fase 6: quitar la partida de prueba (`src/ui/components/devMatch.ts`, `server/routes/dev.ts`, `devTools` en `/api/me`, `ENABLE_DEV_ROUTES`); "Batalla aleatoria" pasa por `#/camara` y "Continuar" debe seguir hacia la cola; agregar "Otra batalla aleatoria" en Resultados.
 
+**Cómo quedó (código terminado; falta aplicar las migraciones, desplegar y probar en dos laptops)**
+- **Antes de probar o desplegar hay que aplicar `0006_queue.sql`** (desarrollo y producción), después de `0004_matches.sql`. Se pega en el editor SQL del panel.
+- "Batalla aleatoria" pasa por la revisión de cámara solo si no se hizo en esta visita (Plan 07 §7).
+- El latido también empareja, no solo la entrada: así no se quedan dos esperando cuando alguien vuelve a la cola tras una partida cancelada.
+- Sin el aviso en vivo (`match.found`), el que espera se entera con el siguiente latido, hasta 5 s después.
+- Pasados 2 minutos solo se avisa que hay pocos jugadores; la sugerencia de invitar a un amigo queda para la Fase 8.
+- Con la pestaña mucho tiempo en segundo plano, el navegador puede espaciar los latidos y sacarla de la cola; al volver a latir entra de nuevo, al final.
+- Comprobado en el navegador con base de datos en memoria, cuentas simuladas, cámara falsa (el botón "Continuar" se activó a mano), sin Realtime y un rival por peticiones: Inicio → cámara → cola, emparejamiento, vuelta a la cola cuando el rival no confirma, Cancelar, "Otra batalla aleatoria" y salida de la cola al recargar.
+
 **Criterios de aceptación**
 - [ ] Dos personas pulsan "Batalla aleatoria" y en menos de 2 s les sale su rival.
-- [ ] Cancelar o cerrar la pestaña saca de la cola (a más tardar en 15 s).
-- [ ] Con tres personas, se emparejan las dos primeras y la tercera sigue esperando.
-- [ ] La victoria se suma al perfil.
+  - La API empareja en la misma petición (`tests/server/queue.test.ts`). Falta medirlo con dos laptops.
+- [x] Cancelar o cerrar la pestaña saca de la cola (a más tardar en 15 s).
+  - Resultado: pruebas de la API (cancelar; 15 s sin latido) y, en el navegador simulado, Cancelar y recargar sacaron de la cola. Falta verlo en producción.
+- [x] Con tres personas, se emparejan las dos primeras y la tercera sigue esperando.
+  - Resultado: pruebas de la API con PGlite, también con las tres entrando a la vez.
+- [x] La victoria se suma al perfil.
+  - Resultado: partida aleatoria completa desde la cola contra la API con PGlite.
 
 ## Fase 8 — Amigos y retos
 **Planes:** 02 (amigos), 05 (parte A: invitaciones), 07 (Buscar, Amigos, ventanas de invitación, Retar, Revancha).
@@ -197,7 +210,8 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - Avisos en vivo de solicitudes y retos.
 - Pendiente de la Fase 6: botón "Revancha" en Resultados; anunciar `queue` y `match` en la presencia de `lobby`.
 - Pendiente de la Fase 5: limitar el punto de en línea a los amigos (`onlineUserIds` en `shared/presence.ts`) y agregar los avisos `friend.*` y `battle.*` a `userNoticeSchema`.
-- La migración `0002_friends.sql` se aplicará después de la `0003`: pegarla en el editor SQL (con `supabase db push` haría falta `--include-all`).
+- Las migraciones `0002_friends.sql` y `0005_invites.sql` se aplicarán después de otras con número mayor: pegarlas en el editor SQL (con `supabase db push` haría falta `--include-all`).
+- Pendiente de la Fase 7: en Buscando rival, tras 2 minutos, ofrecer "¿Invitar a un amigo?"; pasar `hasSentInvite` real a `shared/userActivity.ts` desde la cola; crear la partida de un reto con `matches.insert` y `matches.announce` (`insert` ya saca a los dos de la cola); cancelar las invitaciones pendientes al crear una partida; volver a agregar el error `match_busy`.
 
 **Criterios de aceptación**
 - [ ] Busco "pe", mando solicitud, le llega en vivo, acepta y nos vemos en la lista con el punto de en línea.

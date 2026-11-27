@@ -30,7 +30,10 @@ export function resultsScreen(matchId: string): Screen {
   return (root) => {
     let left = false;
     const content = el('div', {}, [el('p', {}, [STRINGS.loading])]);
-    root.append(el('main', { class: 'card center' }, [content, link(STRINGS.home, PATHS.home)]));
+    const again = link(STRINGS.anotherRandom, PATHS.queue, 'button primary');
+    root.append(
+      el('main', { class: 'card center' }, [content, again, link(STRINGS.home, PATHS.home)]),
+    );
 
     void api
       .match(matchId)

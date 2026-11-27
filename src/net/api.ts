@@ -1,12 +1,12 @@
 import type {
   ApiErrorBody,
-  DevMatchResponse,
   ErrorCode,
   FinalRequest,
   MatchDto,
   ScoreRequest,
   MeResponse,
   PublicProfileDto,
+  QueueResponse,
   RegisterRequest,
   RegisterResponse,
 } from '../../shared/protocol';
@@ -35,10 +35,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
+/** Kept for the request that goes out while the tab closes: there is no time to ask for it then. */
+let lastToken: string | undefined;
+
 async function send<T>(path: string, init: RequestInit): Promise<T> {
   const headers = new Headers(init.headers);
   const session = await getSupabase()?.auth.getSession();
   const token = session?.data.session?.access_token;
+  lastToken = token;
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body) headers.set('Content-Type', 'application/json');
 
@@ -70,10 +74,16 @@ export const api = {
   final: (id: string, data: FinalRequest) =>
     request<MatchDto>(`/matches/${id}/final`, { method: 'POST', body: JSON.stringify(data) }),
   leave: (id: string) => request<MatchDto>(`/matches/${id}/leave`, { method: 'POST' }),
-  /** Temporary: only where the development routes are on. */
-  devMatch: (opponent: string) =>
-    request<DevMatchResponse>('/dev/match', {
+  joinQueue: () => request<QueueResponse>('/queue/join', { method: 'POST' }),
+  queueHeartbeat: () => request<QueueResponse>('/queue/heartbeat', { method: 'POST' }),
+  leaveQueue: () => request<QueueResponse>('/queue/leave', { method: 'POST' }),
+  /** For `pagehide`: sent at once and allowed to outlive the page. */
+  leaveQueueOnClose(): void {
+    if (!lastToken) return;
+    void fetch('/api/queue/leave', {
       method: 'POST',
-      body: JSON.stringify({ opponent }),
-    }),
+      headers: { Authorization: `Bearer ${lastToken}` },
+      keepalive: true,
+    }).catch(() => {});
+  },
 };

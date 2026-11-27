@@ -48,6 +48,17 @@ export const matches = pgTable('matches', {
   flagged: boolean('flagged').notNull().default(false),
   createdAt: time('created_at').notNull().defaultNow(),
   finishedAt: time('finished_at'),
+  /** Added by 0006_queue.sql; not part of the match state. */
+  player1QueuedAt: time('player1_queued_at'),
+  player2QueuedAt: time('player2_queued_at'),
 });
 
 export type MatchRow = typeof matches.$inferSelect;
+
+/** Mirrors supabase/migrations/0006_queue.sql. */
+export const queueEntries = pgTable('queue_entries', {
+  userId: uuid('user_id').primaryKey(),
+  joinedAt: time('joined_at').notNull(),
+  lastSeenAt: time('last_seen_at').notNull(),
+  lastOpponentId: uuid('last_opponent_id'),
+});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatWait } from '../../src/ui/battleText';
 import { battleRedirect, parseRoute, PATHS, redirectFor } from '../../src/ui/routes';
 import { errorText, winRateText } from '../../src/ui/strings';
 
@@ -42,7 +43,11 @@ describe('battle routes', () => {
   const id = '11111111-1111-4111-8111-111111111111';
 
   it('reads the camera, battle and result paths', () => {
-    expect(parseRoute(PATHS.camera)).toEqual({ name: 'camera' });
+    expect(parseRoute(PATHS.camera)).toEqual({ name: 'camera', next: 'home' });
+    expect(parseRoute(PATHS.cameraThenQueue)).toEqual({ name: 'camera', next: 'queue' });
+    expect(parseRoute(PATHS.queue)).toEqual({ name: 'queue' });
+    expect(redirectFor({ name: 'queue' }, false)).toBe(PATHS.welcome);
+    expect(battleRedirect({ name: 'queue' }, id)).toBe(PATHS.battle(id));
     expect(parseRoute(PATHS.battle(id))).toEqual({ name: 'battle', id });
     expect(parseRoute(PATHS.result(id))).toEqual({ name: 'result', id });
     expect(parseRoute('#/batalla/x')).toEqual({ name: 'home' });
@@ -59,6 +64,12 @@ describe('battle routes', () => {
 });
 
 describe('texts', () => {
+  it('shows the time waited in the queue', () => {
+    expect(formatWait(-5)).toBe('0:00');
+    expect(formatWait(7900)).toBe('0:07');
+    expect(formatWait(150_000)).toBe('2:30');
+  });
+
   it('translates the errors the player can meet', () => {
     expect(errorText('username_taken')).toBe('Ese nombre ya está ocupado');
     expect(errorText('invalid_credentials')).toBe('Usuario o contraseña incorrectos');
