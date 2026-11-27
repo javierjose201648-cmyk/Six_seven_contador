@@ -4,6 +4,7 @@ import { API_PREFIX } from './config.js';
 import type { Db } from './db/types.js';
 import { apiError } from './errors.js';
 import { authRoutes } from './routes/auth.js';
+import { timeRoutes } from './routes/time.js';
 import { userRoutes } from './routes/users.js';
 
 export interface AppDeps {
@@ -29,6 +30,8 @@ export function createApp(getDeps: () => AppDeps): Hono {
   };
 
   app.get('/health', (c) => c.json({ ok: true }));
+  // Also before the dependencies: building them would add to the round trip being measured.
+  app.route('/time', timeRoutes());
   app.all('*', (c) => (routes ??= buildRoutes()).fetch(c.req.raw));
   app.onError(handleError);
   return app;

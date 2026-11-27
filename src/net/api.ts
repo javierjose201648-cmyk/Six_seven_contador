@@ -6,6 +6,7 @@ import type {
   RegisterRequest,
   RegisterResponse,
 } from '../../shared/protocol';
+import { API_READ_RETRIES, API_TIMEOUT_MS } from '../config';
 import { getSupabase } from './supabase';
 
 /** `offline`: the request never got a usable answer. */
@@ -17,7 +18,20 @@ export class ClientError extends Error {
   }
 }
 
+/** Reads may be repeated; anything that changes something is sent once. */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const retries = init.method && init.method !== 'GET' ? 0 : API_READ_RETRIES;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await send<T>(path, init);
+    } catch (error) {
+      const offline = error instanceof ClientError && error.code === 'offline';
+      if (!offline || attempt >= retries) throw error;
+    }
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   const headers = new Headers(init.headers);
   const session = await getSupabase()?.auth.getSession();
   const token = session?.data.session?.access_token;
@@ -27,7 +41,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   let body: unknown;
   try {
-    response = await fetch(`/api${path}`, { ...init, headers });
+    const signal = AbortSignal.timeout(API_TIMEOUT_MS);
+    response = await fetch(`/api${path}`, { ...init, headers, signal });
     body = await response.json();
   } catch {
     throw new ClientError('offline');

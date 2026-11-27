@@ -29,6 +29,10 @@ export const STRINGS = {
   since: 'Cuenta creada el',
   usernameHint: `Usa de ${USERNAME_MIN} a ${USERNAME_MAX} letras, números o _`,
   passwordHint: `Usa de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
+  online: 'En línea',
+  offline: 'Fuera de línea',
+  reconnecting: 'Sin conexión. Reconectando…',
+  otherTab: 'Abriste el juego en otra pestaña. Recarga esta para jugar aquí.',
 } as const;
 
 const ERRORS: Record<ClientErrorCode, string> = {

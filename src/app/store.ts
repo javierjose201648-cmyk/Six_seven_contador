@@ -1,10 +1,26 @@
 import type { UserDto } from '../../shared/protocol';
+import type { RealtimeState } from './connection';
 
-/** loading: still asking. error: there is a session but the API did not answer. */
 export interface AppState {
+  /** loading: still asking. error: there is a session but the API did not answer. */
   status: 'loading' | 'ready' | 'error';
   user: UserDto | null;
+  browserOnline: boolean;
+  realtime: RealtimeState;
+  /** Users with the game open right now. */
+  onlineIds: ReadonlySet<string>;
+  /** Grows after catching up from a lost connection: screens reload what they show. */
+  syncCount: number;
 }
+
+export const initialState = (browserOnline: boolean): AppState => ({
+  status: 'loading',
+  user: null,
+  browserOnline,
+  realtime: 'off',
+  onlineIds: new Set(),
+  syncCount: 0,
+});
 
 type Listener = (state: AppState) => void;
 
@@ -13,9 +29,10 @@ export function createStore(initial: AppState) {
   const listeners = new Set<Listener>();
   return {
     get: () => state,
-    set(next: AppState): void {
-      state = next;
-      for (const listener of listeners) listener(state);
+    set(changes: Partial<AppState>): void {
+      state = { ...state, ...changes };
+      // A copy: a listener may subscribe or unsubscribe while being told.
+      for (const listener of [...listeners]) listener(state);
     },
     subscribe(listener: Listener): () => void {
       listeners.add(listener);

@@ -9,5 +9,6 @@ export function getSupabase(): SupabaseClient | null {
   const url = import.meta.env.VITE_SUPABASE_URL;
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   if (!url || !key) return null;
-  return (client ??= createClient(url, key));
+  // The heartbeat runs in a worker so that a background tab is not seen as offline.
+  return (client ??= createClient(url, key, { realtime: { worker: true } }));
 }

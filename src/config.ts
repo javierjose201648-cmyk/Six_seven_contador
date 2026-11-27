@@ -44,6 +44,14 @@ export const HALF_CYCLE_MAX_MS = 1000;
 /** With nobody in front of the camera for this long, the counter goes back to 0 (D19). */
 export const ABSENT_RESET_MS = 5000;
 
+// --- Online (Plan 03) ---
+/** Requests to /api/time per clock sync; the first one is dropped (cold start). */
+export const CLOCK_SYNC_SAMPLES = 6;
+/** An API request without an answer after this long counts as offline. */
+export const API_TIMEOUT_MS = 8000;
+/** Extra tries for requests that only read, so repeating them changes nothing. */
+export const API_READ_RETRIES = 1;
+
 // --- Measurement ---
 /** Sliding window used by the fps meters. */
 export const METER_WINDOW_MS = 1000;

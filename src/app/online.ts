@@ -1,0 +1,122 @@
+/**
+ * Keeps the live connection of the signed-in user: joins the channels, keeps the clock in sync and,
+ * after losing the connection, asks the API again for whatever may have been missed.
+ */
+import { isReplaced, onlineUserIds } from '../../shared/presence';
+import type { LobbyPresence } from '../../shared/protocol';
+import { serverNow, syncClock } from '../net/clock';
+import { connectRealtime } from '../net/realtime';
+import type { RealtimeConnection } from '../net/realtime';
+import { getSupabase } from '../net/supabase';
+import { loadAccount, refreshAccount } from './account';
+import type { Store } from './store';
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+export function startOnline(store: Store): void {
+  /** Who this tab announces; null when signed out or replaced by a newer tab. */
+  let me: LobbyPresence | null = null;
+  let userId: string | null = null;
+  let connection: RealtimeConnection | null = null;
+  let missed = false;
+  /** Grows with every open or close, so that late callbacks of an old connection are ignored. */
+  let generation = 0;
+  /** Opening and closing happen one at a time. */
+  let queue: Promise<void> = Promise.resolve();
+
+  const run = (task: () => Promise<void>): void => {
+    queue = queue.then(task).catch((error: unknown) => console.error(error));
+  };
+
+  const close = async (): Promise<void> => {
+    const old = connection;
+    connection = null;
+    await old?.close();
+  };
+
+  const drop = (): void => {
+    missed = true;
+    store.set({ realtime: 'lost', onlineIds: NOBODY });
+  };
+
+  /** Plan 03: notices are only hints; the truth is asked again to the API. */
+  const resync = (): void => {
+    void syncClock().catch((error: unknown) => console.warn(error));
+    void refreshAccount(store).then(() => store.set({ syncCount: store.get().syncCount + 1 }));
+  };
+
+  const open = (): void => {
+    const current = ++generation;
+    run(async () => {
+      await close();
+      const client = getSupabase();
+      if (current !== generation || !me || !client) return;
+      const mine = me;
+      connection = await connectRealtime(client, mine, {
+        onStatus(connected) {
+          if (current !== generation) return;
+          if (!connected) {
+            if (store.get().realtime !== 'lost') drop();
+            return;
+          }
+          if (missed) resync();
+          missed = false;
+          store.set({ realtime: 'connected' });
+        },
+        onPresence(entries) {
+          if (current !== generation) return;
+          if (!isReplaced(entries, mine)) {
+            store.set({ onlineIds: onlineUserIds(entries) });
+            return;
+          }
+          generation++;
+          me = null;
+          store.set({ realtime: 'replaced', onlineIds: NOBODY });
+          run(close);
+        },
+        // Nothing acts on notices until there are matches (phase 6) and friends (phase 8).
+        onNotice: (notice) => console.info('Aviso', notice.type),
+      });
+    });
+  };
+
+  const signedIn = async (id: string): Promise<void> => {
+    await syncClock().catch((error: unknown) => console.warn(error));
+    if (userId !== id) return;
+    me = { userId: id, status: 'idle', tabId: crypto.randomUUID(), openedAt: serverNow() };
+    open();
+  };
+
+  const onUserChange = (): void => {
+    const id = store.get().user?.id ?? null;
+    if (id === userId) return;
+    userId = id;
+    me = null;
+    missed = false;
+    generation++;
+    run(close);
+    store.set({ realtime: id ? 'connecting' : 'off', onlineIds: NOBODY });
+    if (id) void signedIn(id);
+  };
+
+  window.addEventListener('offline', () => {
+    store.set({ browserOnline: false });
+    if (me) drop();
+  });
+  window.addEventListener('online', () => {
+    store.set({ browserOnline: true });
+    if (store.get().status === 'error') {
+      store.set({ status: 'loading' });
+      void loadAccount(store);
+      return;
+    }
+    if (!me) return;
+    drop();
+    resync();
+    // A new socket right away, instead of waiting for the heartbeat to notice the old one died.
+    open();
+  });
+
+  store.subscribe(onUserChange);
+  onUserChange();
+}

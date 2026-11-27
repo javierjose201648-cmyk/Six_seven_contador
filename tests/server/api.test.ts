@@ -40,6 +40,20 @@ describe('GET /api/health', () => {
   });
 });
 
+describe('GET /api/time', () => {
+  it('answers the server clock without any dependency and is never cached', async () => {
+    const app = createApp(() => {
+      throw new Error('no environment');
+    });
+    const before = Date.now();
+    const response = await app.request('/api/time');
+    const { serverTime } = (await response.json()) as { serverTime: number };
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(serverTime).toBeGreaterThanOrEqual(before);
+    expect(serverTime).toBeLessThanOrEqual(Date.now());
+  });
+});
+
 describe('POST /api/auth/register', () => {
   it('creates a user with an empty record', async () => {
     const response = await register('Pepe_67');

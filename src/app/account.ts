@@ -23,6 +23,19 @@ export async function loadAccount(store: Store): Promise<void> {
   }
 }
 
+/** Asks again for my record (and, from phase 6, my active match) without leaving the screen. */
+export async function refreshAccount(store: Store): Promise<void> {
+  const id = store.get().user?.id;
+  if (!id) return;
+  try {
+    const { user } = await api.me();
+    if (store.get().user?.id === id) store.set({ user });
+  } catch (error) {
+    console.warn(error);
+    if (error instanceof ClientError && error.code === 'unauthorized') await signOut(store);
+  }
+}
+
 export async function signOut(store: Store): Promise<void> {
   await logout();
   store.set({ status: 'ready', user: null });

@@ -23,6 +23,7 @@ export function userRoutes(deps: { db: Db; auth: AuthProvider }) {
     const profile = await findProfileByUsername(deps.db, c.req.param('username'));
     if (!profile) return apiError(c, 404, 'not_found', 'User not found');
     const response: PublicProfileDto = {
+      id: profile.id,
       username: profile.username,
       wins: profile.wins,
       losses: profile.losses,

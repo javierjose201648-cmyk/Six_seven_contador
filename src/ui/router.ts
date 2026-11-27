@@ -87,7 +87,7 @@ const errorScreen: Screen = (root, { store }) => {
     el('main', { class: 'card center' }, [
       el('p', { class: 'error' }, [errorText('offline')]),
       button(STRINGS.retry, () => {
-        store.set({ status: 'loading', user: null });
+        store.set({ status: 'loading' });
         void loadAccount(store);
       }),
       link(STRINGS.practice, PATHS.practice),

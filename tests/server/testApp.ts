@@ -37,10 +37,27 @@ export class FakeAuth implements AuthProvider {
   }
 }
 
-/** An in-process Postgres with the real migrations, plus the minimum of Supabase's auth schema. */
+/** The little of Supabase that the migrations lean on: Auth's users and Realtime's rule hooks. */
+const SUPABASE_STAND_IN = `
+  create role anon;
+  create role authenticated;
+  create schema auth;
+  create table auth.users (id uuid primary key);
+  create function auth.uid() returns uuid language sql stable
+    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+  create schema realtime;
+  create table realtime.messages (topic text not null, extension text not null);
+  alter table realtime.messages enable row level security;
+  create function realtime.topic() returns text language sql stable
+    as $$ select current_setting('realtime.topic', true) $$;
+  grant usage on schema auth, realtime to authenticated;
+  grant select, insert on realtime.messages to authenticated;
+`;
+
+/** An in-process Postgres with the real migrations over the stand-in of Supabase. */
 export async function createTestApp() {
   const pg = new PGlite();
-  await pg.exec('create schema auth; create table auth.users (id uuid primary key);');
+  await pg.exec(SUPABASE_STAND_IN);
   for (const file of readdirSync(MIGRATIONS).sort()) {
     await pg.exec(readFileSync(join(MIGRATIONS, file), 'utf8'));
   }

@@ -154,3 +154,45 @@ input {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+.button[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.banner {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  border: 1px solid var(--error);
+  border-radius: 0.5rem;
+  color: var(--error);
+}
+
+.banner:empty {
+  display: none;
+}
+
+.presence {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.presence::before {
+  content: '';
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.presence.on::before {
+  background: var(--accent);
+}

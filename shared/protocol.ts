@@ -19,6 +19,8 @@ export interface UserDto {
 }
 
 export interface PublicProfileDto {
+  /** Matches the presence of the `lobby` channel. */
+  id: string;
   username: string;
   wins: number;
   losses: number;
@@ -50,3 +52,70 @@ export type ErrorCode = (typeof ERROR_CODES)[number];
 export interface ApiErrorBody {
   error: { code: ErrorCode; message: string };
 }
+
+export const timeResponseSchema = z.object({ serverTime: z.number() });
+export type TimeResponse = z.infer<typeof timeResponseSchema>;
+
+// --- Realtime (Plan 03) ---
+
+/** Private channels. Who may listen or write is decided by supabase/migrations/0003_realtime.sql. */
+export const LOBBY_CHANNEL = 'lobby';
+export const userChannel = (userId: string) => `user:${userId}`;
+export const matchChannel = (matchId: string) => `match:${matchId}`;
+/** Broadcast event of every message; the payload's `type` says which one it is. */
+export const NOTICE_EVENT = 'notice';
+
+const id = z.uuid();
+const score = z.int().nonnegative();
+/** Milliseconds since 1970 on the server clock. */
+const serverTime = z.number().nonnegative();
+const record = z.object({ wins: score, losses: score, draws: score });
+
+/** Sent by the API to `user:<id>`. Friend and battle notices arrive with phase 8. */
+export const userNoticeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('match.found'),
+    matchId: id,
+    mode: z.enum(['friend', 'random']),
+    opponent: z.object({ username: z.string(), wins: score }),
+    readyDeadline: serverTime,
+  }),
+  z.object({
+    type: z.literal('match.countdown'),
+    matchId: id,
+    startsAt: serverTime,
+    endsAt: serverTime,
+  }),
+  z.object({ type: z.literal('match.opponentLeft'), matchId: id, frozenScore: score }),
+  z.object({
+    type: z.literal('match.ended'),
+    matchId: id,
+    result: z.enum(['win', 'loss', 'draw']),
+    yourScore: score,
+    opponentScore: score,
+    reason: z.enum(['time', 'opponent_left']),
+    stats: record,
+  }),
+  z.object({
+    type: z.literal('match.cancelled'),
+    matchId: id,
+    reason: z.enum(['ready_timeout', 'cancelled_before_start', 'both_left']),
+  }),
+]);
+export type UserNotice = z.infer<typeof userNoticeSchema>;
+
+/** Travels on `match:<id>`. Only for display: the official score goes through the API. */
+export const matchNoticeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('score'), userId: id, count: score }),
+]);
+export type MatchNotice = z.infer<typeof matchNoticeSchema>;
+
+/** What each tab announces in the presence of `lobby`. */
+export const lobbyPresenceSchema = z.object({
+  userId: id,
+  status: z.enum(['idle', 'queue', 'match']),
+  /** Tells two tabs of the same user apart; the newest one keeps playing. */
+  tabId: z.string().min(1).max(64),
+  openedAt: serverTime,
+});
+export type LobbyPresence = z.infer<typeof lobbyPresenceSchema>;

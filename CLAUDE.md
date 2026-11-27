@@ -29,6 +29,7 @@ Lee estos documentos antes de implementar algo:
 - `npm run build`: build de producción.
 - `npm test`: Vitest.
 - `npm run typecheck`: `tsc --noEmit`.
+- `npm run check:realtime`: comprueba las reglas de los canales contra el Supabase de desarrollo (crea y borra usuarios de prueba).
 
 ## Teclas
 - `D`: panel debug. `R`: grabar / descargar el JSON de puntos. Barra espaciadora: contador a 0.

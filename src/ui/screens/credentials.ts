@@ -18,7 +18,7 @@ function field(label: string, attributes: Record<string, string>) {
   return { element, input, error };
 }
 
-function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creating: boolean): void {
+function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creating: boolean) {
   const title = creating ? STRINGS.createAccount : STRINGS.signIn;
   const username = field(STRINGS.username, { name: 'username', autocomplete: 'username' });
   const passwordKind = creating ? 'new-password' : 'current-password';
@@ -49,6 +49,12 @@ function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creati
     link(STRINGS.back, PATHS.welcome),
   ]);
 
+  let sending = false;
+  const updateSubmit = (): void => {
+    submit.disabled = sending || !store.get().browserOnline;
+    submit.textContent = sending ? STRINGS.sending : title;
+  };
+
   form.addEventListener('input', () => {
     formError.textContent = '';
     validate();
@@ -57,8 +63,8 @@ function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creati
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (submit.disabled || !validate()) return;
-    submit.disabled = true;
-    submit.textContent = STRINGS.sending;
+    sending = true;
+    updateSubmit();
     formError.textContent = '';
     const action = creating ? register : login;
     void action(username.input.value.trim(), password.input.value)
@@ -71,11 +77,14 @@ function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creati
         const code = error instanceof ClientError ? error.code : 'internal_error';
         const target = code === 'username_taken' ? username.error : formError;
         target.textContent = errorText(code);
-        submit.disabled = false;
-        submit.textContent = title;
+        sending = false;
+        updateSubmit();
       });
   });
 
   root.append(form);
   username.input.focus();
+  updateSubmit();
+  const unsubscribe = store.subscribe(updateSubmit);
+  return () => void unsubscribe();
 }
