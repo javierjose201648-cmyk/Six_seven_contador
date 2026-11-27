@@ -80,6 +80,12 @@ Producción usa un proyecto de Supabase y desarrollo/vistas previas otro (los 2 
 - [ ] Desde la consola, intentar escribir en tablas o canales ajenos: no se puede.
 - [ ] fps de cámara e inferencia en partida iguales a Práctica en la laptop objetivo.
 
+## Cómo quedó (Fase 4)
+- **Proyectos de Supabase:** `contador67-dev` (`us-west-2`) y `contador67-prod` (`us-east-2`). La función de Vercel va en **`cle1`** (junto a producción), fijada en `vercel.json` (`regions`).
+- **CSP:** no va como cabecera en `vercel.json`. `vite.config.ts` rellena la etiqueta `meta` de `index.html` con el proyecto de `VITE_SUPABASE_URL`, así cada entorno permite solo el suyo y sin variables queda `'self'`.
+- **Claves:** Supabase retira las claves `anon` y `service_role` a inicios de 2027. `VITE_SUPABASE_ANON_KEY` lleva la clave **publishable** y `SUPABASE_SERVICE_ROLE_KEY` una clave **secret**; los nombres de las variables no cambiaron.
+- **Importaciones:** `server/`, `shared/` y `api/` usan extensión `.js` en las rutas relativas (el paquete es ESM y la función corre en Node).
+
 ## Pasos
 1. Crear los proyectos de Supabase (dev y prod) y apagar la confirmación por correo en Auth.
 2. Crear el proyecto de Vercel conectado al repositorio; poner las variables de entorno.

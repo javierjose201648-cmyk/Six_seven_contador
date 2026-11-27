@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { parseRoute, PATHS, redirectFor } from '../../src/ui/routes';
+import { errorText, winRateText } from '../../src/ui/strings';
+
+describe('parseRoute', () => {
+  it('reads every path', () => {
+    expect(parseRoute('')).toEqual({ name: 'welcome' });
+    expect(parseRoute(PATHS.welcome)).toEqual({ name: 'welcome' });
+    expect(parseRoute(PATHS.register)).toEqual({ name: 'register' });
+    expect(parseRoute(PATHS.login)).toEqual({ name: 'login' });
+    expect(parseRoute(PATHS.home)).toEqual({ name: 'home' });
+    expect(parseRoute(PATHS.practice)).toEqual({ name: 'practice' });
+    expect(parseRoute(PATHS.profile('Pepe_67'))).toEqual({ name: 'profile', username: 'Pepe_67' });
+  });
+
+  it('does not take an impossible username', () => {
+    expect(parseRoute('#/perfil/')).toEqual({ name: 'home' });
+    expect(parseRoute('#/perfil/a%2Fb')).toEqual({ name: 'home' });
+  });
+});
+
+describe('redirectFor', () => {
+  it('keeps visitors without a session out of the private screens', () => {
+    expect(redirectFor({ name: 'home' }, false)).toBe(PATHS.welcome);
+    expect(redirectFor({ name: 'profile', username: 'a' }, false)).toBe(PATHS.welcome);
+  });
+
+  it('sends a signed-in player home from the entry screens', () => {
+    for (const name of ['welcome', 'register', 'login'] as const) {
+      expect(redirectFor({ name }, true)).toBe(PATHS.home);
+      expect(redirectFor({ name }, false)).toBeNull();
+    }
+  });
+
+  it('leaves Práctica open to everyone', () => {
+    expect(redirectFor({ name: 'practice' }, false)).toBeNull();
+    expect(redirectFor({ name: 'practice' }, true)).toBeNull();
+  });
+});
+
+describe('texts', () => {
+  it('translates the errors the player can meet', () => {
+    expect(errorText('username_taken')).toBe('Ese nombre ya está ocupado');
+    expect(errorText('invalid_credentials')).toBe('Usuario o contraseña incorrectos');
+  });
+
+  it('shows the share of matches won', () => {
+    expect(winRateText(0, 0, 0)).toBe('—');
+    expect(winRateText(1, 1, 1)).toBe('33 %');
+    expect(winRateText(2, 0, 0)).toBe('100 %');
+  });
+});

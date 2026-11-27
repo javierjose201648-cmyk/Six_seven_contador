@@ -4,30 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!--
-      Everything runs locally. MediaPipe ships usage telemetry with no opt-out
-      (odml.pa.googleapis.com); connect-src 'self' keeps any request from leaving the machine.
+      MediaPipe ships usage telemetry with no opt-out (odml.pa.googleapis.com). connect-src allows
+      only this site and, if configured, the Supabase project (filled in by vite.config.ts).
     -->
-    <meta http-equiv="Content-Security-Policy" content="connect-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="connect-src %CONNECT_SRC%" />
     <link rel="icon" href="data:," />
     <title>Contador 67</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #000;
-        overflow: hidden;
-      }
-      canvas {
-        display: block;
-        width: 100vw;
-        height: 100vh;
-        object-fit: contain;
-      }
-    </style>
   </head>
   <body>
-    <canvas id="stage" width="1280" height="720"></canvas>
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

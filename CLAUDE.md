@@ -25,6 +25,7 @@ Lee estos documentos antes de implementar algo:
 
 ## Comandos
 - `npm run dev`: servidor de desarrollo.
+- `npm run dev:api`: la API en el puerto 3000 (necesita `.env.local`; ver `.env.example`).
 - `npm run build`: build de producción.
 - `npm test`: Vitest.
 - `npm run typecheck`: `tsc --noEmit`.

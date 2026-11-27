@@ -36,6 +36,11 @@ export class PoseDetector {
     return new PoseDetector(landmarker);
   }
 
+  /** Frees the model. The detector cannot be used afterwards. */
+  close(): void {
+    this.landmarker.close();
+  }
+
   get stats(): DurationStats | null {
     return this.meter.stats();
   }
