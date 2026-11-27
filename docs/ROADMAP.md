@@ -123,8 +123,10 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - Supabase tiene un ajuste de Realtime para permitir solo canales privados. Si hace falta cambiarlo, decirle al dueño dónde, en los dos proyectos.
 - El desfase del reloj se prueba con `shared/clockSync.ts` (relojes desfasados simulados). La prueba manual con el reloj de Windows adelantado queda para el dueño.
 
-**Cómo quedó (2026-11-27; falta desplegar y las pruebas manuales)**
-- `0003_realtime.sql` aplicada y "Allow public access" apagado en desarrollo y producción (hecho por el dueño; comprobado solo en desarrollo).
+**Cómo quedó (2026-11-27, desplegado)**
+- `0003_realtime.sql` aplicada y "Allow public access" apagado en desarrollo y producción (hecho por el dueño; en producción se comprobó que los canales conectan, no sus restricciones).
+- En producción, con dos cuentas de prueba (`prueba_a_67`, `prueba_b_67`): presencia y "una sola pestaña" funcionan.
+- Con Tailscale activo, el navegador no avisó del corte de wifi (sin eventos `offline`/`online`): la app se enteró por la caída del WebSocket, así que el aviso de sin conexión puede tardar en salir.
 - `npm run check:realtime` comprueba contra el proyecto de desarrollo los canales y el código de conexión de la app (`src/net/realtime.ts`), y borra sus usuarios de prueba.
 - Las reglas de `match:<id>` usan `public.is_match_player`, que por ahora responde que nadie juega. La lógica de las reglas se prueba además en PGlite con un sustituto mínimo de `auth` y `realtime` (`tests/server/testApp.ts`).
 - El punto de en línea se ve en Inicio (el propio) y en el perfil de cualquier usuario (`#/perfil/<nombre>`).
@@ -136,11 +138,11 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - [x] No puedo escuchar canales ajenos ni publicar en `user:<id>` desde la consola.
   - Resultado: `check:realtime` en desarrollo, con la clave pública y la sesión de un usuario (lo mismo que se puede hacer desde la consola), por WebSocket y por HTTP.
 - [ ] Con el reloj de Windows adelantado 1 minuto, el desfase calculado sale correcto (±50 ms).
-  - Probado con relojes simulados (`tests/shared/clockSync.test.ts`); falta la prueba manual.
-- [ ] Apago el wifi 5 s: al volver, la app se pone al día sola.
-  - La lógica de reconexión está probada (`tests/app/online.test.ts`); falta la prueba manual.
+  - Probado con relojes simulados (`tests/shared/clockSync.test.ts`); en producción, sin tocar la hora, el desfase medido fue de 10–15 ms. Falta la prueba con el reloj adelantado.
+- [x] Apago el wifi 5 s: al volver, la app se pone al día sola.
+  - Resultado: en producción, con ~11 s sin wifi, la pestaña visible se reconectó ~5 s después de volver la red y pidió `/api/me`. La otra cuenta, en otra ventana, tardó ~75 s en volver a verse en línea (se recuperó sin recargar); causa sin investigar.
 - [ ] Otro usuario me ve en línea al entrar y fuera de línea pocos segundos después de cerrar la pestaña.
-  - En desarrollo, al cortar la conexión se ve fuera de línea en ~3 s; falta probarlo cerrando una pestaña de verdad.
+  - En producción se vio "En línea" y, después de cerrar la ventana, "Fuera de línea", pero no se midió cuánto tardó. En desarrollo, al cortar la conexión tarda ~3 s.
 
 ## Fase 6 — Batallas
 **Planes:** 04 (batallas), 06 (cliente de juego), 07 (Revisión de cámara, Batalla, Resultados), 08 (`scoreValidator`).
