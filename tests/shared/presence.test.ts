@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isReplaced, onlineUserIds, parsePresence } from '../../shared/presence';
+import {
+  isReplaced,
+  parsePresence,
+  presenceByUser,
+  visiblePresence,
+} from '../../shared/presence';
 import type { LobbyPresence } from '../../shared/protocol';
 
 const ANA = '11111111-1111-4111-8111-111111111111';
@@ -21,9 +26,33 @@ describe('parsePresence', () => {
     expect(parsePresence(state)).toEqual([tab(ANA, 'a', 1)]);
   });
 
-  it('lists each online user once', () => {
-    const entries = [tab(ANA, 'a', 1), tab(ANA, 'b', 2), tab(BETO, 'c', 3)];
-    expect([...onlineUserIds(entries)]).toEqual([ANA, BETO]);
+  it('lists each online user once, with what their newest tab does', () => {
+    const entries: LobbyPresence[] = [
+      { ...tab(ANA, 'b', 2), status: 'match' },
+      tab(ANA, 'a', 1),
+      { ...tab(BETO, 'c', 3), status: 'queue' },
+    ];
+    expect([...presenceByUser(entries)]).toEqual([
+      [ANA, 'match'],
+      [BETO, 'queue'],
+    ]);
+  });
+});
+
+describe('visiblePresence', () => {
+  const online = new Map([
+    [ANA, 'idle' as const],
+    [BETO, 'queue' as const],
+  ]);
+
+  it('shows my friends and myself', () => {
+    expect(visiblePresence(online, BETO, ANA, new Set([BETO]))).toBe('queue');
+    expect(visiblePresence(online, ANA, ANA, new Set())).toBe('idle');
+    expect(visiblePresence(new Map(), BETO, ANA, new Set([BETO]))).toBe('offline');
+  });
+
+  it('says nothing about anybody else', () => {
+    expect(visiblePresence(online, BETO, ANA, new Set())).toBeNull();
   });
 });
 

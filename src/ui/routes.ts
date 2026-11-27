@@ -8,6 +8,10 @@ export type Route =
   | { name: 'profile'; username: string }
   | { name: 'practice' }
   | { name: 'camera'; next: 'home' | 'queue' }
+  /** `target`: the friend to challenge or the invitation to accept after the check. */
+  | { name: 'camera'; next: 'challenge' | 'accept'; target: string }
+  | { name: 'friends' }
+  | { name: 'search' }
   | { name: 'queue' }
   | { name: 'battle'; id: string }
   | { name: 'result'; id: string };
@@ -23,14 +27,24 @@ export const PATHS = {
   /** Camera check that goes on to the queue. */
   cameraThenQueue: '#/camara/cola',
   queue: '#/cola',
+  friends: '#/amigos',
+  search: '#/buscar',
+  cameraThenChallenge: (userId: string) => `#/camara/retar/${userId}`,
+  cameraThenAccept: (inviteId: string) => `#/camara/aceptar/${inviteId}`,
   battle: (id: string) => `#/batalla/${id}`,
   result: (id: string) => `#/resultado/${id}`,
 } as const;
 
-const MATCH_ID = /^[0-9a-f-]{36}$/;
+const UUID = /^[0-9a-f-]{36}$/;
+
+function cameraRoute(second: string, third: string): Route {
+  const next = second === 'retar' ? 'challenge' : second === 'aceptar' ? 'accept' : null;
+  if (next && UUID.test(third)) return { name: 'camera', next, target: third };
+  return { name: 'camera', next: second === 'cola' ? 'queue' : 'home' };
+}
 
 export function parseRoute(hash: string): Route {
-  const [first = '', second = ''] = hash.replace(/^#\/?/, '').split('/');
+  const [first = '', second = '', third = ''] = hash.replace(/^#\/?/, '').split('/');
   switch (first) {
     case 'registro':
       return { name: 'register' };
@@ -45,13 +59,17 @@ export function parseRoute(hash: string): Route {
         ? { name: 'profile', username: second }
         : { name: 'home' };
     case 'camara':
-      return { name: 'camera', next: second === 'cola' ? 'queue' : 'home' };
+      return cameraRoute(second, third);
+    case 'amigos':
+      return { name: 'friends' };
+    case 'buscar':
+      return { name: 'search' };
     case 'cola':
       return { name: 'queue' };
     case 'batalla':
-      return MATCH_ID.test(second) ? { name: 'battle', id: second } : { name: 'home' };
+      return UUID.test(second) ? { name: 'battle', id: second } : { name: 'home' };
     case 'resultado':
-      return MATCH_ID.test(second) ? { name: 'result', id: second } : { name: 'home' };
+      return UUID.test(second) ? { name: 'result', id: second } : { name: 'home' };
     default:
       return { name: 'welcome' };
   }
@@ -77,6 +95,8 @@ export function redirectFor(route: Route, signedIn: boolean): string | null {
     case 'home':
     case 'profile':
     case 'camera':
+    case 'friends':
+    case 'search':
     case 'queue':
     case 'battle':
     case 'result':

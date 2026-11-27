@@ -5,9 +5,9 @@ import { QUEUE_CLOCK_MS, QUEUE_LONG_WAIT_MS } from '../../config';
 import { api, ClientError } from '../../net/api';
 import { serverNow } from '../../net/clock';
 import { formatWait } from '../battleText';
-import { button, el } from '../dom';
+import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
-import { STRINGS } from '../strings';
+import { errorText, STRINGS } from '../strings';
 import type { Screen } from './types';
 
 export const queueScreen: Screen = (root, { store, navigate }) => {
@@ -34,12 +34,20 @@ export const queueScreen: Screen = (root, { store, navigate }) => {
     ]),
   );
 
+  // After waiting a while, a friend may be quicker. Leaving for them gives up the place.
+  const invite = link(STRINGS.inviteFriend, PATHS.friends);
+  invite.hidden = true;
+  error.after(invite);
+  store.set({ inQueue: true });
+
   let since: number | null = null;
   const clock = setInterval(() => {
     if (since === null) return;
     const waited = serverNow() - since;
     time.textContent = formatWait(waited);
-    hint.textContent = waited >= QUEUE_LONG_WAIT_MS ? STRINGS.fewPlayers : '';
+    const long = waited >= QUEUE_LONG_WAIT_MS;
+    hint.textContent = long ? STRINGS.fewPlayers : '';
+    invite.hidden = !long;
   }, QUEUE_CLOCK_MS);
 
   const queue = startQueue({
@@ -51,7 +59,8 @@ export const queueScreen: Screen = (root, { store, navigate }) => {
     onMatched: (matchId) => store.set({ activeMatchId: matchId }),
     onError(failure) {
       console.warn(failure);
-      error.textContent = STRINGS.queueRetrying;
+      const waitingFriend = failure instanceof ClientError && failure.code === 'invite_pending';
+      error.textContent = waitingFriend ? errorText('invite_pending') : STRINGS.queueRetrying;
       if (failure instanceof ClientError && failure.code === 'unauthorized') {
         void refreshAccount(store);
       }
@@ -92,5 +101,6 @@ export const queueScreen: Screen = (root, { store, navigate }) => {
     listeners.abort();
     clearInterval(clock);
     queue.stop(store.get().activeMatchId === null);
+    store.set({ inQueue: false });
   };
 };

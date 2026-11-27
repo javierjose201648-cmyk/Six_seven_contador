@@ -1,4 +1,14 @@
-import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { InviteStatus } from '../../shared/inviteRules.js';
 import type { EndReason, MatchMode, MatchStatus } from '../../shared/matchMachine.js';
 import type { MatchResult } from '../../shared/matchResult.js';
 
@@ -54,6 +64,37 @@ export const matches = pgTable('matches', {
 });
 
 export type MatchRow = typeof matches.$inferSelect;
+
+/** Mirrors supabase/migrations/0002_friends.sql (indexes and checks live only there). */
+export const friendRequests = pgTable('friend_requests', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fromUserId: uuid('from_user_id').notNull(),
+  toUserId: uuid('to_user_id').notNull(),
+  status: text('status').$type<'pending' | 'accepted' | 'rejected' | 'cancelled'>().notNull(),
+  createdAt: time('created_at').notNull().defaultNow(),
+  respondedAt: time('responded_at'),
+});
+
+export const friendships = pgTable(
+  'friendships',
+  {
+    userLowId: uuid('user_low_id').notNull(),
+    userHighId: uuid('user_high_id').notNull(),
+    createdAt: time('created_at').notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userLowId, table.userHighId] })],
+);
+
+/** Mirrors supabase/migrations/0005_invites.sql. */
+export const battleInvites = pgTable('battle_invites', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  fromUserId: uuid('from_user_id').notNull(),
+  toUserId: uuid('to_user_id').notNull(),
+  status: text('status').$type<InviteStatus>().notNull(),
+  expiresAt: time('expires_at').notNull(),
+  matchId: uuid('match_id'),
+  createdAt: time('created_at').notNull().defaultNow(),
+});
 
 /** Mirrors supabase/migrations/0006_queue.sql. */
 export const queueEntries = pgTable('queue_entries', {

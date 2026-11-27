@@ -2,6 +2,7 @@ import { isOver } from '../../../shared/matchMachine';
 import type { MatchDto } from '../../../shared/protocol';
 import { api, ClientError } from '../../net/api';
 import { abandonText, cancelText, OUTCOME_TITLES } from '../battleText';
+import { challengeButton } from '../components/userRow';
 import { el, link } from '../dom';
 import { PATHS } from '../routes';
 import { errorText, STRINGS } from '../strings';
@@ -27,13 +28,32 @@ function resultContent(match: MatchDto): Node[] {
 }
 
 export function resultsScreen(matchId: string): Screen {
-  return (root) => {
+  return (root, { store, social }) => {
     let left = false;
+    let releaseRematch = (): void => {};
     const content = el('div', {}, [el('p', {}, [STRINGS.loading])]);
     const again = link(STRINGS.anotherRandom, PATHS.queue, 'button primary');
     root.append(
       el('main', { class: 'card center' }, [content, again, link(STRINGS.home, PATHS.home)]),
     );
+
+    const offerRematch = (opponentId: string): void => {
+      const challenge = challengeButton(store, social, opponentId);
+      challenge.element.textContent = STRINGS.rematch;
+      challenge.element.className = 'button primary';
+      // Only while we are still friends.
+      const show = (): void => {
+        challenge.element.hidden = !store.get().friends.some((f) => f.id === opponentId);
+      };
+      show();
+      const unsubscribe = store.subscribe(show);
+      again.className = 'button';
+      again.before(challenge.element);
+      releaseRematch = () => {
+        unsubscribe();
+        challenge.release();
+      };
+    };
 
     void api
       .match(matchId)
@@ -41,7 +61,10 @@ export function resultsScreen(matchId: string): Screen {
         if (left) return;
         // Still going: the battle is where it is watched.
         if (!isOver(match.status)) location.replace(PATHS.battle(matchId));
-        else content.replaceChildren(...resultContent(match));
+        else {
+          content.replaceChildren(...resultContent(match));
+          if (match.mode === 'friend') offerRematch(match.opponent.id);
+        }
       })
       .catch((error: unknown) => {
         if (left) return;
@@ -52,6 +75,7 @@ export function resultsScreen(matchId: string): Screen {
 
     return () => {
       left = true;
+      releaseRematch();
     };
   };
 }

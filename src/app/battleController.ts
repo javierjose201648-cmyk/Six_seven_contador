@@ -250,7 +250,8 @@ export function startBattle(canvas: HTMLCanvasElement, options: BattleOptions): 
   };
 
   const onNotice = (notice: UserNotice): void => {
-    if (done || notice.type === 'match.found' || notice.matchId !== matchId) return;
+    if (done || !('matchId' in notice)) return;
+    if (notice.type === 'match.found' || notice.matchId !== matchId) return;
     // The countdown cannot wait for another round trip.
     if (notice.type === 'match.countdown' && match) {
       const { startsAt, endsAt } = notice;

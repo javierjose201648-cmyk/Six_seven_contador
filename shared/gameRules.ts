@@ -18,6 +18,11 @@ export const ABANDON_AFTER_MS = 10_000;
 /** A final count is taken as such only this close to the end: client clocks are not exact. */
 export const FINAL_EARLY_TOLERANCE_MS = 1000;
 
+/** A battle invitation to a friend expires after this long. */
+export const INVITE_TTL_MS = 30_000;
+/** Letters needed before searching for users. */
+export const SEARCH_MIN_CHARS = 2;
+
 /** How often a player in the random queue says "still waiting". */
 export const QUEUE_HEARTBEAT_MS = 5000;
 /** Without a heartbeat for this long, they are out of the queue. */

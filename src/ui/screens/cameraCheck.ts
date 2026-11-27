@@ -7,17 +7,20 @@ import { guideMessage } from '../../render/guide';
 import { formatFps, Renderer } from '../../render/renderer';
 import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
+import type { Route } from '../routes';
 import { STRINGS } from '../strings';
 import type { Screen, ScreenContext } from './types';
 
-export function cameraCheckScreen(then: 'home' | 'queue'): Screen {
-  return (root, context) => mountCameraCheck(root, context, then);
+type CameraRoute = Extract<Route, { name: 'camera' }>;
+
+export function cameraCheckScreen(route: CameraRoute): Screen {
+  return (root, context) => mountCameraCheck(root, context, route);
 }
 
 function mountCameraCheck(
   root: HTMLElement,
-  { store, navigate }: ScreenContext,
-  then: 'home' | 'queue',
+  { store, social, navigate }: ScreenContext,
+  route: CameraRoute,
 ): () => void {
   const canvas = el('canvas', { id: 'stage', width: '1280', height: '720' });
   const renderer = new Renderer(canvas);
@@ -29,9 +32,15 @@ function mountCameraCheck(
     STRINGS.continue,
     () => {
       store.set({ cameraChecked: true });
-      // Replace on the way to the queue: going back from it must not return to the check.
-      if (then === 'queue') location.replace(PATHS.queue);
-      else navigate(PATHS.home);
+      // Replace on the way on: going back from there must not return to the check.
+      if (route.next === 'queue') location.replace(PATHS.queue);
+      else if (!('target' in route)) navigate(PATHS.home);
+      else {
+        // An accepted invitation takes the router to the battle; the rest waits at home.
+        const { next: kind, target } = route;
+        location.replace(PATHS.home);
+        social.report(kind === 'challenge' ? social.challenge(target) : social.accept(target));
+      }
     },
     'button primary',
   );

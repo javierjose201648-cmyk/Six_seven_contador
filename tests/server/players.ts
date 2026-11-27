@@ -8,6 +8,7 @@ export interface Player {
   id: string;
   get(path: string): Promise<Response>;
   post(path: string, body?: unknown): Promise<Response>;
+  delete(path: string): Promise<Response>;
 }
 
 export async function player(t: TestApp, username: string): Promise<Player> {
@@ -20,6 +21,7 @@ export async function player(t: TestApp, username: string): Promise<Player> {
   return {
     id: user.id,
     get: async (path) => t.app.request(path, { headers }),
+    delete: async (path) => t.app.request(path, { method: 'DELETE', headers }),
     post: async (path, body) =>
       t.app.request(path, {
         method: 'POST',

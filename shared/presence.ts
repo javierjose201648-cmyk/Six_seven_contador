@@ -12,9 +12,30 @@ export function parsePresence(state: Record<string, readonly unknown[]>): LobbyP
     });
 }
 
-/** Phase 5: every signed-in user. Phase 8 keeps only my friends. */
-export function onlineUserIds(entries: readonly LobbyPresence[]): Set<string> {
-  return new Set(entries.map((entry) => entry.userId));
+export type PresenceStatus = LobbyPresence['status'];
+
+/** Each online user once, with what their newest tab says it is doing. */
+export function presenceByUser(entries: readonly LobbyPresence[]): Map<string, PresenceStatus> {
+  const newest = new Map<string, LobbyPresence>();
+  for (const entry of entries) {
+    const known = newest.get(entry.userId);
+    if (!known || entry.openedAt >= known.openedAt) newest.set(entry.userId, entry);
+  }
+  return new Map([...newest].map(([userId, entry]) => [userId, entry.status]));
+}
+
+/**
+ * What I may know about somebody: only my friends (and myself) show whether they are online. Null for
+ * anybody else.
+ */
+export function visiblePresence(
+  online: ReadonlyMap<string, PresenceStatus>,
+  userId: string,
+  me: string,
+  friendIds: ReadonlySet<string>,
+): PresenceStatus | 'offline' | null {
+  if (userId !== me && !friendIds.has(userId)) return null;
+  return online.get(userId) ?? 'offline';
 }
 
 /** True when the same user has the game open in a newer tab: this one must stop. */

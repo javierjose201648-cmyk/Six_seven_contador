@@ -1,4 +1,11 @@
 import type {
+  AcceptInviteResponse,
+  CreateInviteResponse,
+  FriendRequestsResponse,
+  FriendsResponse,
+  InvitesResponse,
+  RelationResponse,
+  SearchResponse,
   ApiErrorBody,
   ErrorCode,
   FinalRequest,
@@ -77,6 +84,31 @@ export const api = {
   joinQueue: () => request<QueueResponse>('/queue/join', { method: 'POST' }),
   queueHeartbeat: () => request<QueueResponse>('/queue/heartbeat', { method: 'POST' }),
   leaveQueue: () => request<QueueResponse>('/queue/leave', { method: 'POST' }),
+  searchUsers: (query: string) =>
+    request<SearchResponse>(`/users/search?q=${encodeURIComponent(query)}`),
+  friends: () => request<FriendsResponse>('/friends'),
+  friendRequests: () => request<FriendRequestsResponse>('/friends/requests'),
+  sendFriendRequest: (username: string) =>
+    request<RelationResponse>('/friends/requests', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    }),
+  answerFriendRequest: (id: string, answer: 'accept' | 'reject') =>
+    request<RelationResponse>(`/friends/requests/${id}/${answer}`, { method: 'POST' }),
+  cancelFriendRequest: (id: string) =>
+    request<RelationResponse>(`/friends/requests/${id}`, { method: 'DELETE' }),
+  removeFriend: (userId: string) =>
+    request<RelationResponse>(`/friends/${userId}`, { method: 'DELETE' }),
+  invites: () => request<InvitesResponse>('/invites'),
+  invite: (toUserId: string) =>
+    request<CreateInviteResponse>('/invites', {
+      method: 'POST',
+      body: JSON.stringify({ toUserId }),
+    }),
+  acceptInvite: (id: string) =>
+    request<AcceptInviteResponse>(`/invites/${id}/accept`, { method: 'POST' }),
+  declineInvite: (id: string) => request<unknown>(`/invites/${id}/decline`, { method: 'POST' }),
+  cancelInvite: (id: string) => request<unknown>(`/invites/${id}`, { method: 'DELETE' }),
   /** For `pagehide`: sent at once and allowed to outlive the page. */
   leaveQueueOnClose(): void {
     if (!lastToken) return;

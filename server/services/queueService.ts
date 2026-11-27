@@ -5,9 +5,11 @@
  */
 import { QUEUE_STALE_MS } from '../../shared/gameRules.js';
 import type { QueueResponse } from '../../shared/protocol.js';
+import { statusAt } from '../../shared/inviteRules.js';
 import { isWaiting, pickOpponent } from '../../shared/queueRules.js';
 import type { QueueEntry } from '../../shared/queueRules.js';
 import { activityOf, canJoinQueue } from '../../shared/userActivity.js';
+import { pendingSent } from '../db/invitesRepo.js';
 import { findActiveMatchId } from '../db/matchesRepo.js';
 import {
   allEntries,
@@ -17,14 +19,16 @@ import {
   removeSeenUntil,
   saveEntry,
 } from '../db/queueRepo.js';
-import type { MatchRow } from '../db/schema.js';
 import type { Db } from '../db/types.js';
-import type { MatchService } from './matchService.js';
+import type { CreatedMatch, MatchService } from './matchService.js';
+
+/** I am waiting for a friend's answer: I cannot also wait in the line. */
+export type QueueError = { error: 'invite_pending' };
 
 interface Outcome {
-  response: QueueResponse;
+  response: QueueResponse | QueueError;
   /** The match this request created, still to be announced. */
-  created?: MatchRow;
+  created?: CreatedMatch;
 }
 
 const NOT_QUEUED: QueueResponse = { waiting: null };
@@ -33,7 +37,7 @@ export function createQueueService(deps: { db: Db; matches: MatchService; now: (
   const { db, matches, now } = deps;
 
   /** `joining`: take a place if I have none. A heartbeat never does, or it could undo a leave. */
-  async function wait(userId: string, joining: boolean): Promise<QueueResponse> {
+  async function wait(userId: string, joining: boolean): Promise<QueueResponse | QueueError> {
     // Applies the deadlines of my match, which may close it and put me back in the line.
     await matches.activeMatchId(userId);
 
@@ -47,13 +51,15 @@ export function createQueueService(deps: { db: Db; matches: MatchService; now: (
 
       // Another request may have paired me while this one waited for the lock.
       const matchId = await findActiveMatchId(tx, userId);
+      const sent = await pendingSent(tx, userId);
       const activity = activityOf({
         inMatch: matchId !== null,
         inQueue: mine !== undefined,
-        hasSentInvite: false,
+        hasSentInvite: sent !== null && statusAt(sent, t) === 'pending',
       });
-      if (!canJoinQueue(activity)) return { response: { matched: { id: matchId! } } };
+      if (activity === 'match') return { response: { matched: { id: matchId! } } };
       if (!joining && !mine) return { response: NOT_QUEUED };
+      if (!canJoinQueue(activity)) return { response: { error: 'invite_pending' } };
 
       const me: QueueEntry = mine
         ? { ...mine, lastSeenAt: t }
@@ -70,11 +76,11 @@ export function createQueueService(deps: { db: Db; matches: MatchService; now: (
         const rival = pickOpponent(me, others, t);
         if (!rival) break;
         // The one who has waited is player 1.
-        const row = await matches.insert(tx, [rival.userId, userId], 'random', [
+        const created = await matches.insert(tx, [rival.userId, userId], 'random', [
           rival.joinedAt,
           me.joinedAt,
         ]);
-        if (row) return { response: { matched: { id: row.id } }, created: row };
+        if (created) return { response: { matched: { id: created.row.id } }, created };
         // The rival got a match some other way: they are no longer waiting.
         await removeEntries(tx, [rival.userId]);
         others = others.filter((entry) => entry !== rival);

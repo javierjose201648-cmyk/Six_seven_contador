@@ -12,7 +12,7 @@ import { matches, profiles } from '../server/db/schema';
 import { createNotifier } from '../server/realtime/notify';
 import { newMatch } from '../shared/matchMachine';
 import { toColumns } from '../server/db/matchesRepo';
-import { isReplaced, onlineUserIds } from '../shared/presence';
+import { isReplaced, presenceByUser } from '../shared/presence';
 import type { LobbyPresence } from '../shared/protocol';
 import { joinMatchChannel } from '../src/net/matchChannel';
 import { connectRealtime } from '../src/net/realtime';
@@ -147,8 +147,8 @@ async function checkApp(): Promise<void> {
     'los dos usuarios se ven en línea',
     await until(
       () =>
-        onlineUserIds(tab.seen.entries).has(other.id) &&
-        onlineUserIds(friend.seen.entries).has(first.id),
+        presenceByUser(tab.seen.entries).has(other.id) &&
+        presenceByUser(friend.seen.entries).has(first.id),
     ),
   );
   await createNotifier(url, secretKey).toUser(first.id, {
@@ -176,13 +176,13 @@ async function checkApp(): Promise<void> {
   await newer.connection.close();
   check(
     'al desconectarse, el otro lo ve fuera de línea',
-    await until(() => !onlineUserIds(friend.seen.entries).has(first.id)),
+    await until(() => !presenceByUser(friend.seen.entries).has(first.id)),
   );
   const again = await openTab(second, 'nueva', newer.me.openedAt);
   check(
     'vuelve a conectarse con el mismo cliente',
     await until(
-      () => again.seen.connected && onlineUserIds(friend.seen.entries).has(first.id),
+      () => again.seen.connected && presenceByUser(friend.seen.entries).has(first.id),
     ),
   );
   await again.connection.close();

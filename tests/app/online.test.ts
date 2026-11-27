@@ -7,7 +7,12 @@ import type { LobbyPresence } from '../../shared/protocol';
 import type { RealtimeHandlers } from '../../src/net/realtime';
 
 const net = vi.hoisted(() => ({
-  opened: [] as { me: LobbyPresence; handlers: RealtimeHandlers; closed: boolean }[],
+  opened: [] as {
+    me: LobbyPresence;
+    handlers: RealtimeHandlers;
+    closed: boolean;
+    statuses: string[];
+  }[],
   refresh: vi.fn(async () => {}),
 }));
 
@@ -16,9 +21,12 @@ vi.mock('../../src/net/clock', () => ({ syncClock: async () => {}, serverNow: ()
 vi.mock('../../src/app/account', () => ({ loadAccount: vi.fn(), refreshAccount: net.refresh }));
 vi.mock('../../src/net/realtime', () => ({
   connectRealtime: async (_client: unknown, me: LobbyPresence, handlers: RealtimeHandlers) => {
-    const connection = { me, handlers, closed: false };
+    const connection = { me, handlers, closed: false, statuses: [] as string[] };
     net.opened.push(connection);
-    return { close: async () => void (connection.closed = true) };
+    return {
+      setStatus: (status: string) => void connection.statuses.push(status),
+      close: async () => void (connection.closed = true),
+    };
   },
 }));
 
@@ -54,14 +62,14 @@ describe('startOnline', () => {
     const { store, first } = await signedIn();
     expect(store.get().realtime).toBe('connected');
     first.handlers.onPresence([first.me]);
-    expect(store.get().onlineIds.has(user.id)).toBe(true);
+    expect(store.get().onlineUsers.has(user.id)).toBe(true);
     expect(net.refresh).not.toHaveBeenCalled();
 
     store.set({ user: null });
     await settle();
     expect(first.closed).toBe(true);
     expect(store.get().realtime).toBe('off');
-    expect(store.get().onlineIds.size).toBe(0);
+    expect(store.get().onlineUsers.size).toBe(0);
   });
 
   it('after losing the network, reconnects as the same tab and asks the API again', async () => {
@@ -99,7 +107,7 @@ describe('startOnline', () => {
     first.handlers.onStatus(true);
     first.handlers.onPresence([first.me]);
     expect(store.get().realtime).toBe('off');
-    expect(store.get().onlineIds.size).toBe(0);
+    expect(store.get().onlineUsers.size).toBe(0);
   });
 
   it('goes to a found match and hands the notice on', async () => {
@@ -123,6 +131,16 @@ describe('startOnline', () => {
 
     store.set({ user: null });
     expect(store.get().activeMatchId).toBeNull();
+  });
+
+  it('announces what I am doing', async () => {
+    const { store, first } = await signedIn();
+    first.statuses.length = 0;
+    store.set({ inQueue: true });
+    store.set({ activeMatchId: '22222222-2222-4222-8222-222222222222' });
+    store.set({ inQueue: false });
+    store.set({ activeMatchId: null });
+    expect(first.statuses).toEqual(['queue', 'match', 'idle']);
   });
 
   it('stops for good when a newer tab of the same user appears', async () => {

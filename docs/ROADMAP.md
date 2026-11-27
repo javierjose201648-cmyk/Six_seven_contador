@@ -213,16 +213,33 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - Las migraciones `0002_friends.sql` y `0005_invites.sql` se aplicarán después de otras con número mayor: pegarlas en el editor SQL (con `supabase db push` haría falta `--include-all`).
 - Pendiente de la Fase 7: en Buscando rival, tras 2 minutos, ofrecer "¿Invitar a un amigo?"; pasar `hasSentInvite` real a `shared/userActivity.ts` desde la cola; crear la partida de un reto con `matches.insert` y `matches.announce` (`insert` ya saca a los dos de la cola); cancelar las invitaciones pendientes al crear una partida; volver a agregar el error `match_busy`.
 
+**Cómo quedó (2026-11-27; falta probar en dos laptops)**
+- El dueño aplicó las migraciones. En desarrollo se comprobó que existen las tablas con RLS y `npm run check:realtime` pasa completo. Sin `battle_invites` (`0005`), la cola y la creación de partidas fallan.
+- "Retar" se activa con el amigo en línea y fuera de partida, **aunque esté buscando rival** (el Plan 05 define "libre" como sin partida activa; así se puede aceptar un reto desde la cola).
+- Mandar un reto saca de la cola; con un reto enviado sin respuesta no se puede entrar a la cola (`invite_pending`).
+- El rechazo de una solicitud y su cancelación no se avisan en vivo: las listas se vuelven a pedir al abrir Inicio, Amigos o al buscar.
+- La respuesta a un reto se pregunta además cada 3 s por si el aviso se pierde.
+- Los límites por minuto y por hora (invitaciones, solicitudes, búsqueda) quedan para la Fase 9; sí están los topes de 200 amigos y 50 solicitudes pendientes, y la espera de 24 h.
+- Las reglas de los canales no cambiaron: no hay migración de Realtime nueva.
+- Se reservó el nombre de usuario `search` (chocaría con `GET /api/users/search`).
+- Comprobado en el navegador con base de datos en memoria, cuentas y Realtime simulados, un rival por peticiones y sin cámara (el botón "Continuar" se activó a mano): solicitud en vivo, aceptar, punto de en línea y "En partida", buscar, retar, caducar a los 30 s, rechazar, aceptar y entrar a la batalla, Revancha y eliminar amigo.
+
 **Criterios de aceptación**
 - [ ] Busco "pe", mando solicitud, le llega en vivo, acepta y nos vemos en la lista con el punto de en línea.
-- [ ] Solicitudes cruzadas quedan como amistad sin duplicados; un rechazo bloquea reenviar por 24 h.
+  - Probado con la API (`tests/server/friends.test.ts`) y en el navegador simulado. Falta con Supabase real y dos cuentas.
+- [x] Solicitudes cruzadas quedan como amistad sin duplicados; un rechazo bloquea reenviar por 24 h.
+  - Resultado: pruebas de la API con PGlite, también con las dos solicitudes a la vez.
 - [ ] Reto a un amigo, acepta y empieza la partida; si no responde en 30 s, caduca.
-- [ ] No puedo retar a un amigo en partida; si estoy en cola y acepto un reto, salgo de la cola.
-- [ ] La batalla entre amigos suma al perfil igual que una aleatoria (D22).
+  - Probado con la API (`tests/server/invites.test.ts`), el cliente (`tests/app/social.test.ts`) y en el navegador simulado. Falta con dos laptops.
+- [x] No puedo retar a un amigo en partida; si estoy en cola y acepto un reto, salgo de la cola.
+  - Resultado: pruebas de la API; en el navegador simulado, "Retar" se desactiva con el amigo en partida.
+- [x] La batalla entre amigos suma al perfil igual que una aleatoria (D22).
+  - Resultado: partida completa desde un reto contra la API con PGlite.
 
 ## Fase 9 — Endurecimiento
 **Planes:** 08 (seguridad y trampas).
 - Límites contra spam (`rate_limits`), partidas marcadas `flagged`, borrar cuenta, palabras prohibidas en nombres.
+- Pendiente de la Fase 8: los límites por tiempo de invitaciones (5 por minuto), solicitudes (20 por hora) y búsqueda (30 por minuto).
 - Revisión de seguridad completa.
 - Pendiente de la Fase 6: al borrar una cuenta, las partidas del rival deben quedar como "Jugador eliminado" (hoy `matches` borra en cascada).
 

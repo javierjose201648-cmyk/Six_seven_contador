@@ -1,5 +1,6 @@
 /** Every visible text of the online screens, in Spanish. */
 import type { ClientErrorCode } from '../net/api';
+import { SEARCH_MIN_CHARS } from '../../shared/gameRules';
 import { PASSWORD_MAX, PASSWORD_MIN, USERNAME_MAX, USERNAME_MIN } from '../../shared/username';
 
 export const STRINGS = {
@@ -29,8 +30,6 @@ export const STRINGS = {
   since: 'Cuenta creada el',
   usernameHint: `Usa de ${USERNAME_MIN} a ${USERNAME_MAX} letras, números o _`,
   passwordHint: `Usa de ${PASSWORD_MIN} a ${PASSWORD_MAX} caracteres`,
-  online: 'En línea',
-  offline: 'Fuera de línea',
   reconnecting: 'Sin conexión. Reconectando…',
   otherTab: 'Abriste el juego en otra pestaña. Recarga esta para jugar aquí.',
   cameraCheck: 'Revisar cámara',
@@ -50,6 +49,26 @@ export const STRINGS = {
   searching: 'Buscando rival…',
   fewPlayers: 'Hay pocos jugadores ahora. Seguimos buscando.',
   queueRetrying: 'No se pudo contactar al servidor. Reintentando…',
+  friends: 'Amigos',
+  requests: 'Solicitudes',
+  received: 'Recibidas',
+  sent: 'Enviadas',
+  search: 'Buscar',
+  searchHint: `Escribe al menos ${SEARCH_MIN_CHARS} letras`,
+  nobody: 'Nadie con ese nombre',
+  add: 'Agregar',
+  accept: 'Aceptar',
+  reject: 'Rechazar',
+  remove: 'Eliminar',
+  challenge: 'Retar',
+  rematch: 'Revancha',
+  requestSent: 'Solicitud enviada',
+  isFriend: 'Amigos',
+  noFriends: 'Todavía no tienes amigos. Búscalos por su nombre.',
+  noRequests: 'No hay solicitudes pendientes.',
+  friendsOnline: 'Amigos en línea',
+  nobodyOnline: 'Ningún amigo en línea.',
+  inviteFriend: '¿Invitar a un amigo?',
 } as const;
 
 const ERRORS: Record<ClientErrorCode, string> = {
@@ -63,6 +82,13 @@ const ERRORS: Record<ClientErrorCode, string> = {
   internal_error: 'Algo falló en el servidor. Inténtalo de nuevo',
   offline: 'Sin conexión. Revisa tu internet e inténtalo de nuevo',
   not_configured: 'El modo en línea no está configurado en este equipo',
+  request_cooldown: 'Espera 24 horas antes de volver a mandarle una solicitud',
+  friend_limit: 'Uno de los dos ya tiene el máximo de amigos',
+  pending_limit: 'Tienes demasiadas solicitudes sin responder',
+  not_friends: 'Solo puedes retar a tus amigos',
+  match_busy: 'No se puede: uno de los dos ya está en una partida',
+  invite_pending: 'Ya mandaste un reto: espera la respuesta o cancélalo',
+  invite_gone: 'Ese reto ya no está disponible',
 };
 
 export function errorText(code: ClientErrorCode): string {

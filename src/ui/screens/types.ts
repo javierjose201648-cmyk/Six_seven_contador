@@ -1,9 +1,11 @@
 import type { Notices } from '../../app/notices';
+import type { Social } from '../../app/social';
 import type { Store } from '../../app/store';
 
 export interface ScreenContext {
   store: Store;
   notices: Notices;
+  social: Social;
   navigate(hash: string): void;
 }
 

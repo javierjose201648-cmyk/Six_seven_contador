@@ -1,5 +1,6 @@
 import { loadAccount } from '../app/account';
 import type { Notices } from '../app/notices';
+import type { Social } from '../app/social';
 import type { Store } from '../app/store';
 import { button, el, link } from './dom';
 import { battleRedirect, parseRoute, PATHS, redirectFor } from './routes';
@@ -7,11 +8,13 @@ import type { Route } from './routes';
 import { battleScreen } from './screens/battle';
 import { cameraCheckScreen } from './screens/cameraCheck';
 import { loginScreen, registerScreen } from './screens/credentials';
+import { friendsScreen } from './screens/friends';
 import { homeScreen } from './screens/home';
 import { practiceScreen } from './screens/practice';
 import { profileScreen } from './screens/profile';
 import { queueScreen } from './screens/queue';
 import { resultsScreen } from './screens/results';
+import { searchScreen } from './screens/search';
 import type { Screen, ScreenContext } from './screens/types';
 import { welcomeScreen } from './screens/welcome';
 import { errorText, STRINGS } from './strings';
@@ -31,7 +34,11 @@ function screenFor(route: Route): Screen {
     case 'practice':
       return practiceScreen;
     case 'camera':
-      return cameraCheckScreen(route.next);
+      return cameraCheckScreen(route);
+    case 'friends':
+      return friendsScreen;
+    case 'search':
+      return searchScreen;
     case 'queue':
       return queueScreen;
     case 'battle':
@@ -41,13 +48,19 @@ function screenFor(route: Route): Screen {
   }
 }
 
-export function startRouter(root: HTMLElement, store: Store, notices: Notices): void {
+export function startRouter(
+  root: HTMLElement,
+  store: Store,
+  notices: Notices,
+  social: Social,
+): void {
   let release: (() => void) | void;
   let mounted: string | null = null;
 
   const context: ScreenContext = {
     store,
     notices,
+    social,
     navigate(hash) {
       if (location.hash === hash) render();
       else location.hash = hash;

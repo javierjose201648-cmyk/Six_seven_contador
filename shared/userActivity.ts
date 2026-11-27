@@ -7,7 +7,7 @@ export type UserActivity = 'free' | 'queue' | 'inviting' | 'match';
 export interface ActivityFacts {
   inMatch: boolean;
   inQueue: boolean;
-  /** I sent an invitation that is still pending (phase 8). */
+  /** I sent an invitation that is still pending. */
   hasSentInvite: boolean;
 }
 

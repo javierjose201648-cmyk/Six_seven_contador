@@ -73,6 +73,16 @@ export const QUEUE_LONG_WAIT_MS = 120_000;
 /** How often the waiting time on screen is redrawn. */
 export const QUEUE_CLOCK_MS = 500;
 
+// --- Friends and invitations (Plans 02 and 05) ---
+/** Typing stops this long before searching. */
+export const SEARCH_DEBOUNCE_MS = 300;
+/** How often invitation deadlines are checked and their bars redrawn. */
+export const INVITE_TICK_MS = 250;
+/** While my invitation waits, the server is asked this often (its notice may get lost). */
+export const INVITE_POLL_MS = 3000;
+/** How long a short message stays on screen. */
+export const TOAST_MS = 5000;
+
 // --- Measurement ---
 /** Sliding window used by the fps meters. */
 export const METER_WINDOW_MS = 1000;

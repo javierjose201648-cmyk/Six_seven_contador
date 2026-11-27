@@ -15,6 +15,8 @@ export interface RealtimeHandlers {
 }
 
 export interface RealtimeConnection {
+  /** Tells everybody what I am doing now. */
+  setStatus(status: LobbyPresence['status']): void;
   close(): Promise<void>;
 }
 
@@ -28,6 +30,7 @@ export async function connectRealtime(
   await client.realtime.setAuth();
 
   let closed = false;
+  let announced = { ...me };
   const joined = new Set<string>();
 
   const personal = client
@@ -47,7 +50,7 @@ export async function connectRealtime(
       if (status === 'SUBSCRIBED') {
         joined.add(channel.topic);
         // Also after every rejoin: the server forgot my presence when I dropped.
-        if (channel === lobby) void lobby.track(me);
+        if (channel === lobby) void lobby.track(announced);
         if (joined.size === channels.length) handlers.onStatus(true);
       } else {
         joined.delete(channel.topic);
@@ -58,6 +61,11 @@ export async function connectRealtime(
   }
 
   return {
+    setStatus(status) {
+      if (closed || status === announced.status) return;
+      announced = { ...announced, status };
+      if (joined.has(lobby.topic)) void lobby.track(announced);
+    },
     async close() {
       closed = true;
       // The socket first: with a dead network, leaving each channel would wait for a timeout.

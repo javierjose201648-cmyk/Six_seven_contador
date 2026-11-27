@@ -31,6 +31,8 @@ export const RESERVED_USERNAMES: readonly string[] = [
   'guest',
   'null',
   'undefined',
+  // Would hide behind GET /api/users/search.
+  'search',
 ];
 
 export type UsernameError = 'invalid_username';

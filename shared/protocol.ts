@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Relation } from './friendRules.js';
 import type { EndReason, MatchMode, MatchStatus } from './matchMachine.js';
 import type { Outcome } from './matchResult.js';
 import { PASSWORD_MAX, USERNAME_MAX } from './username.js';
@@ -48,6 +49,72 @@ export interface MeResponse {
  */
 export type QueueResponse = { matched: { id: string } } | { waiting: { since: number } | null };
 
+// --- Friends (Plan 02) ---
+
+const friendSchema = z.object({
+  id: z.uuid(),
+  username: z.string(),
+  wins: z.int().nonnegative(),
+});
+export type FriendDto = z.infer<typeof friendSchema>;
+
+export interface FriendsResponse {
+  friends: FriendDto[];
+}
+
+/** `user` is the other person: who sent it (incoming) or who it was sent to (outgoing). */
+const friendRequestDtoSchema = z.object({ id: z.uuid(), user: friendSchema });
+export type FriendRequestDto = z.infer<typeof friendRequestDtoSchema>;
+
+export interface FriendRequestsResponse {
+  incoming: FriendRequestDto[];
+  outgoing: FriendRequestDto[];
+}
+
+export interface SearchResultDto extends FriendDto {
+  relation: Relation;
+  /** The pending request between us, when `relation` is incoming or outgoing. */
+  requestId: string | null;
+}
+
+export interface SearchResponse {
+  users: SearchResultDto[];
+}
+
+/** Answer of every route that changes a friendship: how it stands now. */
+export interface RelationResponse {
+  relation: Relation;
+}
+
+export const friendRequestSchema = z.object({ username: z.string().max(USERNAME_MAX * 4) });
+
+// --- Battle invitations (Plan 05 A) ---
+
+const inviteUser = z.object({ id: z.uuid(), username: z.string() });
+export const inviteSchema = z.object({
+  id: z.uuid(),
+  from: inviteUser,
+  to: inviteUser,
+  /** Server clock, in ms. */
+  expiresAt: z.number(),
+});
+export type InviteDto = z.infer<typeof inviteSchema>;
+
+export interface InvitesResponse {
+  /** Newest first. */
+  incoming: InviteDto[];
+  outgoing: InviteDto | null;
+}
+
+export const createInviteSchema = z.object({ toUserId: z.uuid() });
+
+export interface AcceptInviteResponse {
+  matched: { id: string };
+}
+
+/** `matched`: they had already invited me, so the battle starts. */
+export type CreateInviteResponse = { invite: InviteDto } | AcceptInviteResponse;
+
 // --- Matches (Plan 04) ---
 
 /** A match as one of its players sees it. Times are in ms on the server clock. */
@@ -89,6 +156,13 @@ export const ERROR_CODES = [
   'not_found',
   'invalid_request',
   'internal_error',
+  'request_cooldown',
+  'friend_limit',
+  'pending_limit',
+  'not_friends',
+  'match_busy',
+  'invite_pending',
+  'invite_gone',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -114,8 +188,15 @@ const score = z.int().nonnegative();
 const serverTime = z.number().nonnegative();
 const record = z.object({ wins: score, losses: score, draws: score });
 
-/** Sent by the API to `user:<id>`. Friend and battle notices arrive with phase 8. */
+/** Sent by the API to `user:<id>`. */
 export const userNoticeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('friend.requestReceived'), request: friendRequestDtoSchema }),
+  z.object({ type: z.literal('friend.requestAccepted'), friend: friendSchema }),
+  z.object({ type: z.literal('friend.removed'), userId: z.uuid() }),
+  z.object({ type: z.literal('battle.inviteReceived'), invite: inviteSchema }),
+  z.object({ type: z.literal('battle.inviteCancelled'), invite: inviteSchema }),
+  z.object({ type: z.literal('battle.inviteDeclined'), invite: inviteSchema }),
+  z.object({ type: z.literal('battle.inviteExpired'), invite: inviteSchema }),
   z.object({
     type: z.literal('match.found'),
     matchId: id,

@@ -3,12 +3,14 @@
  * records in one transaction) and, once committed, sends the notices.
  */
 import { eq, inArray, sql } from 'drizzle-orm';
+import type { Invite } from '../../shared/inviteRules.js';
 import { isOver, newMatch, stepMatch } from '../../shared/matchMachine.js';
 import type { MatchEffect, MatchMode, MatchState, PlayerEvent } from '../../shared/matchMachine.js';
 import { outcomeFor, recordChange } from '../../shared/matchResult.js';
 import type { PlayerIndex } from '../../shared/matchResult.js';
 import type { MatchDto, UserNotice } from '../../shared/protocol.js';
 import { returnsToQueue } from '../../shared/queueRules.js';
+import { cancelInvitesOf, describeInvites } from '../db/invitesRepo.js';
 import { findActiveMatchId, findMatch, lockMatch, toColumns, toState } from '../db/matchesRepo.js';
 import { removeEntries, saveEntry } from '../db/queueRepo.js';
 import { matches, profiles } from '../db/schema.js';
@@ -33,6 +35,12 @@ const playerIds = (row: MatchRow): [string, string] => [row.player1Id, row.playe
 function indexOf(row: MatchRow, userId: string): PlayerIndex | null {
   if (row.player1Id === userId) return 0;
   return row.player2Id === userId ? 1 : null;
+}
+
+/** A match just created, with the invitations it made pointless. */
+export interface CreatedMatch {
+  row: MatchRow;
+  cancelled: Invite[];
 }
 
 export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
@@ -197,15 +205,16 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
   }
 
   /**
-   * Creates a match inside the caller's transaction and takes both out of the queue. Null when one of
-   * the two is already in a match. Call `announce` once the transaction has committed.
+   * Creates a match inside the caller's transaction, takes both out of the queue and cancels their
+   * pending invitations. Null when one of the two is already in a match. Call `announce` once the
+   * transaction has committed.
    */
   async function insert(
     tx: Db,
     ids: [string, string],
     mode: MatchMode,
     queuedAt: [number, number] | null,
-  ): Promise<MatchRow | null> {
+  ): Promise<CreatedMatch | null> {
     // Locking both profiles makes two simultaneous creations wait for each other.
     await tx
       .select({ id: profiles.id })
@@ -230,11 +239,15 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
       })
       .returning();
     await removeEntries(tx, ids);
-    return rows[0]!;
+    return { row: rows[0]!, cancelled: await cancelInvitesOf(tx, ids) };
   }
 
-  /** Tells both players that they have a match. */
-  async function announce(row: MatchRow): Promise<void> {
+  /** Tells both players that they have a match, and whoever had an invitation now cancelled. */
+  async function announce({ row, cancelled }: CreatedMatch): Promise<void> {
+    for (const invite of await describeInvites(db, cancelled)) {
+      const notice = { type: 'battle.inviteCancelled', invite } as const;
+      await Promise.all([invite.from.id, invite.to.id].map((id) => notifier.toUser(id, notice)));
+    }
     const players = await profilesOf(row);
     await Promise.all(
       ([0, 1] as const).map((index) => {

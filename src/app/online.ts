@@ -2,7 +2,8 @@
  * Keeps the live connection of the signed-in user: joins the channels, keeps the clock in sync and,
  * after losing the connection, asks the API again for whatever may have been missed.
  */
-import { isReplaced, onlineUserIds } from '../../shared/presence';
+import { isReplaced, presenceByUser } from '../../shared/presence';
+import type { PresenceStatus } from '../../shared/presence';
 import type { LobbyPresence } from '../../shared/protocol';
 import { serverNow, syncClock } from '../net/clock';
 import { connectRealtime } from '../net/realtime';
@@ -10,9 +11,13 @@ import type { RealtimeConnection } from '../net/realtime';
 import { getSupabase } from '../net/supabase';
 import { loadAccount, refreshAccount } from './account';
 import type { Notices } from './notices';
-import type { Store } from './store';
+import type { AppState, Store } from './store';
 
-const NOBODY: ReadonlySet<string> = new Set();
+const NOBODY: ReadonlyMap<string, PresenceStatus> = new Map();
+
+/** What this tab tells the others it is doing. */
+const statusOf = ({ activeMatchId, inQueue }: AppState): PresenceStatus =>
+  activeMatchId ? 'match' : inQueue ? 'queue' : 'idle';
 
 export function startOnline(store: Store, notices?: Notices): void {
   /** Who this tab announces; null when signed out or replaced by a newer tab. */
@@ -37,7 +42,7 @@ export function startOnline(store: Store, notices?: Notices): void {
 
   const drop = (): void => {
     missed = true;
-    store.set({ realtime: 'lost', onlineIds: NOBODY });
+    store.set({ realtime: 'lost', onlineUsers: NOBODY });
   };
 
   /** Plan 03: notices are only hints; the truth is asked again to the API. */
@@ -53,7 +58,7 @@ export function startOnline(store: Store, notices?: Notices): void {
       const client = getSupabase();
       if (current !== generation || !me || !client) return;
       const mine = me;
-      connection = await connectRealtime(client, mine, {
+      const opened = await connectRealtime(client, mine, {
         onStatus(connected) {
           if (current !== generation) return;
           if (!connected) {
@@ -67,12 +72,12 @@ export function startOnline(store: Store, notices?: Notices): void {
         onPresence(entries) {
           if (current !== generation) return;
           if (!isReplaced(entries, mine)) {
-            store.set({ onlineIds: onlineUserIds(entries) });
+            store.set({ onlineUsers: presenceByUser(entries) });
             return;
           }
           generation++;
           me = null;
-          store.set({ realtime: 'replaced', onlineIds: NOBODY });
+          store.set({ realtime: 'replaced', onlineUsers: NOBODY });
           run(close);
         },
         onNotice(notice) {
@@ -81,13 +86,17 @@ export function startOnline(store: Store, notices?: Notices): void {
           notices?.emit(notice);
         },
       });
+      connection = opened;
+      // It may have changed while joining.
+      opened.setStatus(mine.status);
     });
   };
 
   const signedIn = async (id: string): Promise<void> => {
     await syncClock().catch((error: unknown) => console.warn(error));
     if (userId !== id) return;
-    me = { userId: id, status: 'idle', tabId: crypto.randomUUID(), openedAt: serverNow() };
+    const status = statusOf(store.get());
+    me = { userId: id, status, tabId: crypto.randomUUID(), openedAt: serverNow() };
     open();
   };
 
@@ -99,7 +108,7 @@ export function startOnline(store: Store, notices?: Notices): void {
     missed = false;
     generation++;
     run(close);
-    store.set({ realtime: id ? 'connecting' : 'off', onlineIds: NOBODY });
+    store.set({ realtime: id ? 'connecting' : 'off', onlineUsers: NOBODY });
     // A match belongs to the account that just left.
     if (!id) store.set({ activeMatchId: null, cameraChecked: false });
     if (id) void signedIn(id);
@@ -123,6 +132,15 @@ export function startOnline(store: Store, notices?: Notices): void {
     open();
   });
 
+  const onStatusChange = (): void => {
+    if (!me) return;
+    const status = statusOf(store.get());
+    if (status === me.status) return;
+    me.status = status;
+    connection?.setStatus(status);
+  };
+
   store.subscribe(onUserChange);
+  store.subscribe(onStatusChange);
   onUserChange();
 }
