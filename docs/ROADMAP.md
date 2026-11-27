@@ -57,10 +57,38 @@ Trabaja **una fase a la vez**. Una fase termina cuando cumple todos sus criterio
 
 > **2026-11-26:** sobre el contador se construye un juego en línea de dos jugadores con Vercel + Supabase. Los planes detallados están en `docs/plans/`; cada fase dice cuáles leer. El modo de una persona se conserva como **Práctica** y no debe cambiar de comportamiento.
 
-Además de `npm run typecheck` y `npm test` en verde, **cada fase en línea termina desplegada en Vercel** y con la lista de chequeo manual del Plan 09 §5 en dos navegadores o dos laptops.
+Cada fase se trabaja en un chat aparte. Para abrirlo basta con:
+> Implementa la Fase N del ROADMAP.
 
-Cada fase se puede trabajar en un chat aparte. Mensaje sugerido para abrirlo:
-> Implementa la Fase N según los planes que indica `docs/ROADMAP.md`. Lee primero `CLAUDE.md` y `docs/plans/00-vision-general.md`. Solo esta fase.
+## Cómo trabajar una fase en línea
+Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
+
+**1. Leer, en este orden**
+1. `CLAUDE.md`.
+2. `docs/plans/00-vision-general.md`.
+3. Los planes que la fase indica en **Planes**, completos. Del Plan 07, solo lo que la tabla "Pasos (por fase)" asigna a esta fase.
+4. `docs/plans/08-seguridad-y-anti-trampa.md` §1–3 (claves, acceso a datos, validación): aplican a todas las fases.
+5. `docs/plans/09-despliegue-y-pruebas.md`: cómo se despliega (desde el fork del dueño) y cómo se prueba.
+6. `docs/DECISIONS.md`, sobre todo D20 en adelante.
+7. Las **Notas para esta fase**, si la fase las tiene.
+
+**2. Revisar lo que ya existe** (`server/`, `shared/`, `api/`, `supabase/migrations/`, `src/net/`, `src/ui/`, `src/app/`) y construir encima con sus mismas convenciones. No rehacer lo de fases anteriores.
+
+**3. Reglas**
+- **Solo esta fase.** Lo que pertenece a una fase posterior no se implementa; si hace falta un reemplazo temporal para probar, se deja anotado en el ROADMAP dentro de la fase que lo completará.
+- **Práctica no cambia:** todas sus pruebas siguen en verde y se comporta igual.
+- **El dueño hace lo de los paneles** de Supabase, Vercel y GitHub (crear proyectos, aplicar migraciones en desarrollo y producción, cambiar ajustes, poner claves). Se le dice qué hacer **paso a paso**, en español y en orden. Las claves nunca van en el código, el repositorio ni el chat.
+- **Dependencias nuevas:** antes de instalarlas, decir cuáles y para qué.
+- **Si el plan choca con la realidad** (límites gratuitos, versiones, algo que no funciona en Windows), preguntar antes de cambiar el diseño. Si el dueño aprueba un cambio, se actualiza el plan y, si es una decisión, `DECISIONS.md`.
+- **Pruebas automáticas primero.** Lo que se pueda comprobar con código (Vitest, PGlite o un script contra el proyecto de Supabase de **desarrollo** con usuarios de prueba creados por el propio script) se automatiza. Solo queda como prueba manual lo que de verdad lo necesita: cámara, dos laptops, cortar el wifi, ver la pantalla.
+- **Las pruebas manuales que quedan** se entregan al dueño como una lista numerada con pasos exactos y resultado esperado. Para dos jugadores en una laptop: una ventana normal y otra de incógnito, con cuentas distintas.
+
+**4. Terminar**
+- `npm run typecheck` y `npm test` en verde.
+- Desplegado en Vercel (push a `master` del fork, ver Plan 09) y probado en la URL de producción.
+- La lista de chequeo manual del Plan 09 §5 que aplique a la fase.
+- Cada criterio de aceptación de la fase revisado uno por uno y marcado en este archivo, con una línea de resultado cuando haga falta explicar cómo se comprobó.
+- Commit y push solo cuando el dueño lo pida.
 
 ## Fase 4 — Base en línea: Vercel, Supabase y cuentas
 **Planes:** 09 (despliegue y pruebas), 01 (cuentas), 07 (pantallas de la Fase 4).
@@ -87,6 +115,13 @@ Cada fase se puede trabajar en un chat aparte. Mensaje sugerido para abrirlo:
 - Canales privados de Supabase Realtime: `user:<id>`, `lobby` (presencia), `match:<id>`, con sus reglas de acceso.
 - `server/realtime/notify.ts`, `GET /api/time`, `shared/clockSync.ts`.
 - Reconexión y recuperar el estado por la API al volver.
+
+**Notas para esta fase**
+- No hay partidas, cola ni amigos todavía. El canal `match:<id>` se crea con sus reglas, pero sin uso; sus reglas se prueban con una fila de prueba o se dejan para la Fase 6, anotándolo aquí.
+- Presencia sin amigos: por ahora el punto de en línea se calcula para todos los usuarios con sesión. La Fase 8 lo limita a los amigos; anotarlo en esa fase.
+- Las reglas de los canales privados (RLS sobre `realtime.messages`) no corren en PGlite. Se comprueban con un script (por ejemplo, `scripts/check-realtime.mjs`) contra el proyecto de **desarrollo**: crea dos usuarios de prueba, intenta escuchar y publicar en canales ajenos y debe fallar; escuchar el propio debe funcionar. El script borra sus usuarios al terminar.
+- Supabase tiene un ajuste de Realtime para permitir solo canales privados. Si hace falta cambiarlo, decirle al dueño dónde, en los dos proyectos.
+- El desfase del reloj se prueba con `shared/clockSync.ts` (relojes desfasados simulados). La prueba manual con el reloj de Windows adelantado queda para el dueño.
 
 **Criterios de aceptación**
 - [ ] No puedo escuchar canales ajenos ni publicar en `user:<id>` desde la consola.

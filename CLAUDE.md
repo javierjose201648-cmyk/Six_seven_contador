@@ -9,7 +9,7 @@ Lee estos documentos antes de implementar algo:
 - `docs/ARCHITECTURE.md`: capas, módulos, tipos de datos y parámetros iniciales del conteo.
 - `docs/plans/`: planes del juego en línea (cuentas, amigos, tiempo real, batallas, interfaces, seguridad, despliegue). Empieza por `00-vision-general.md`.
 - `docs/DECISIONS.md`: por qué se eligió cada cosa. No reabras estas decisiones sin preguntar.
-- `docs/ROADMAP.md`: fases y criterios de aceptación. **Trabaja solo en la fase actual.**
+- `docs/ROADMAP.md`: fases y criterios de aceptación. **Trabaja solo en la fase actual.** Para las fases del juego en línea (4 en adelante), sigue la sección "Cómo trabajar una fase en línea" del ROADMAP.
 
 ## Stack
 - **TypeScript (strict) + Vite**, sin framework de UI (nada de React/Vue por ahora).
