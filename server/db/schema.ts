@@ -36,8 +36,9 @@ export const matches = pgTable('matches', {
   id: uuid('id').primaryKey().defaultRandom(),
   mode: text('mode').$type<MatchMode>().notNull(),
   status: text('status').$type<MatchStatus>().notNull(),
-  player1Id: uuid('player1_id').notNull(),
-  player2Id: uuid('player2_id').notNull(),
+  /** Null once that account is deleted (0007_hardening.sql). */
+  player1Id: uuid('player1_id'),
+  player2Id: uuid('player2_id'),
   player1Ready: boolean('player1_ready').notNull().default(false),
   player2Ready: boolean('player2_ready').notNull().default(false),
   player1Score: integer('player1_score').notNull().default(0),
@@ -102,4 +103,11 @@ export const queueEntries = pgTable('queue_entries', {
   joinedAt: time('joined_at').notNull(),
   lastSeenAt: time('last_seen_at').notNull(),
   lastOpponentId: uuid('last_opponent_id'),
+});
+
+/** Mirrors supabase/migrations/0007_hardening.sql. */
+export const rateLimits = pgTable('rate_limits', {
+  key: text('key').primaryKey(),
+  windowStart: time('window_start').notNull(),
+  count: integer('count').notNull(),
 });

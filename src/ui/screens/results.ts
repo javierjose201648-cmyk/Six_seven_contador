@@ -63,7 +63,8 @@ export function resultsScreen(matchId: string): Screen {
         if (!isOver(match.status)) location.replace(PATHS.battle(matchId));
         else {
           content.replaceChildren(...resultContent(match));
-          if (match.mode === 'friend') offerRematch(match.opponent.id);
+          const { id } = match.opponent;
+          if (match.mode === 'friend' && id !== null) offerRematch(id);
         }
       })
       .catch((error: unknown) => {

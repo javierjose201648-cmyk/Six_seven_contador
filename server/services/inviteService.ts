@@ -124,7 +124,9 @@ export function createInviteService(deps: {
     const result = await db.transaction(async (tx): Promise<Started> => {
       await lockQueue(tx);
       await lockUsers(tx, [known.fromUserId, me]);
-      const invite = (await repo.findInvite(tx, inviteId, true))!;
+      // Gone if the sender deleted their account meanwhile.
+      const invite = await repo.findInvite(tx, inviteId, true);
+      if (!invite) return { error: 'not_found' };
       const decision = answerInvite(invite, me, 'accept', now());
       return 'error' in decision ? decision : startMatch(tx, invite);
     });

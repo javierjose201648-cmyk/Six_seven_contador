@@ -72,6 +72,7 @@ export const api = {
   register: (data: RegisterRequest) =>
     request<RegisterResponse>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
   me: () => request<MeResponse>('/me'),
+  deleteAccount: () => request<unknown>('/me', { method: 'DELETE' }),
   profile: (username: string) =>
     request<PublicProfileDto>(`/users/${encodeURIComponent(username)}`),
   match: (id: string) => request<MatchDto>(`/matches/${id}`),

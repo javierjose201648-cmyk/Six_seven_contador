@@ -158,6 +158,8 @@ describe('access', () => {
   it('rejects bad bodies', async () => {
     const { id } = await startedMatch();
     for (const body of [{ count: -1, seq: 1 }, { count: 1.5, seq: 1 }, { count: 1 }, 'x']) {
+      // A second apart: the limit of /score is not what is being tried here.
+      t.clock.now += 1000;
       expect((await ana.post(`/api/matches/${id}/score`, body)).status).toBe(400);
     }
     expect((await ana.post(`/api/matches/${id}/final`, {})).status).toBe(400);

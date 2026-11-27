@@ -29,9 +29,10 @@ export class FakeAuth implements AuthProvider {
     return { ok: true, id };
   }
 
-  async deleteUser(id: string): Promise<void> {
+  async deleteUser(id: string): Promise<boolean> {
     this.users.delete(id);
     await this.pg.query('delete from auth.users where id = $1', [id]);
+    return true;
   }
 
   expire(token: string): void {

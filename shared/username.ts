@@ -35,6 +35,68 @@ export const RESERVED_USERNAMES: readonly string[] = [
   'search',
 ];
 
+/** Offensive words refused wherever they appear in a name (Plan 08 §7). */
+const BANNED_ANYWHERE = [
+  'mierda',
+  'pendej',
+  'cabron',
+  'chinga',
+  'maricon',
+  'hijueputa',
+  'hijodeputa',
+  'putamadre',
+  'porno',
+  'violador',
+  'fuck',
+  'bitch',
+  'nigger',
+  'nigga',
+  'hitler',
+];
+
+/**
+ * Short ones, refused only as a whole word (between `_` or digits): inside other words they are
+ * innocent, as in "computadora" or "Vergara".
+ */
+const BANNED_WORDS = [
+  'puta',
+  'putas',
+  'puto',
+  'putos',
+  'verga',
+  'culo',
+  'pene',
+  'vagina',
+  'tetas',
+  'sexo',
+  'sex',
+  'joto',
+  'zorra',
+  'pinga',
+  'polla',
+  'nazi',
+  'shit',
+  'dick',
+  'cunt',
+  'rape',
+  'kkk',
+];
+
+/** Digits often written in place of letters. */
+const LOOKALIKES: Record<string, string> = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+
+function isOffensive(username: string): boolean {
+  const lower = usernameLower(username);
+  const spellings = [lower, lower.replace(/[013457]/g, (digit) => LOOKALIKES[digit]!)];
+  return spellings.some((spelling) => {
+    const joined = spelling.replace(/[_0-9]/g, '');
+    return (
+      BANNED_ANYWHERE.some((banned) => joined.includes(banned)) ||
+      spelling.split(/[_0-9]+/).some((word) => BANNED_WORDS.includes(word))
+    );
+  });
+}
+
 export type UsernameError = 'invalid_username';
 export type PasswordError = 'weak_password';
 
@@ -42,12 +104,21 @@ export function usernameLower(username: string): string {
   return username.toLowerCase();
 }
 
-export function isValidUsername(username: string): boolean {
+/** Length and characters only: what signing in checks, so that no existing account is locked out. */
+export function isWellFormedUsername(username: string): boolean {
   return (
     username.length >= USERNAME_MIN &&
     username.length <= USERNAME_MAX &&
-    USERNAME_PATTERN.test(username) &&
-    !RESERVED_USERNAMES.includes(usernameLower(username))
+    USERNAME_PATTERN.test(username)
+  );
+}
+
+/** What a new account needs. */
+export function isValidUsername(username: string): boolean {
+  return (
+    isWellFormedUsername(username) &&
+    !RESERVED_USERNAMES.includes(usernameLower(username)) &&
+    !isOffensive(username)
   );
 }
 

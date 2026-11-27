@@ -98,7 +98,7 @@ export function startBattle(canvas: HTMLCanvasElement, options: BattleOptions): 
             if (from === opponentId) liveScore = Math.max(liveScore, count);
           },
           onPresence(userIds) {
-            opponentPresent = userIds.has(opponentId);
+            opponentPresent = opponentId !== null && userIds.has(opponentId);
             opponentSeen ||= opponentPresent;
           },
         });

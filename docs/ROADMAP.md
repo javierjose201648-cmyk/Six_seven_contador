@@ -243,11 +243,28 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - Revisión de seguridad completa.
 - Pendiente de la Fase 6: al borrar una cuenta, las partidas del rival deben quedar como "Jugador eliminado" (hoy `matches` borra en cascada).
 
+**Cómo quedó (código terminado; falta aplicar la migración, cambiar un ajuste de Supabase y desplegar)**
+- **Antes de desplegar hay que aplicar `0007_hardening.sql`** (desarrollo y producción): sin la tabla `rate_limits`, la búsqueda, las solicitudes, los retos, el conteo de las batallas y el registro fallan.
+- **Hay que apagar "Allow new users to sign up"** en Authentication (desarrollo y producción). La revisión encontró que hoy, con la clave pública, se puede crear una cuenta directamente en Supabase, saltándose las reglas de nombres y el límite de registro. La API crea las cuentas con la clave secreta, que no depende de ese ajuste.
+- Límites en `server/config.ts` (`RATE_LIMITS`), con ventana fija desde la primera petición: al empezar una ventana nueva pueden juntarse hasta el doble en poco tiempo. Las peticiones rechazadas dan `429 rate_limited`.
+- El registro cuenta **cuentas creadas** (no intentos fallidos), 3 por hora por IP; la IP se guarda con hash. Ojo en una presentación: varias personas en la misma red comparten el límite.
+- Las partidas ya se marcaban `flagged` desde la Fase 6; no hay pantalla que las muestre (se consultan en el panel).
+- Borrar cuenta: botón en "Mi perfil". Se rechaza en plena partida. Las partidas del rival se conservan como "Jugador eliminado".
+- Palabras prohibidas en `shared/username.ts`; solo se revisan al registrarse, así que ninguna cuenta anterior se queda sin poder entrar.
+- Además: cuerpos de más de 4 KB se rechazan y `vercel.json` agrega cabeceras contra incrustar la página y adivinar tipos.
+- `npm run check:security` (nuevo) en desarrollo, antes de la migración y del ajuste: pasa RLS, sin políticas, nada legible ni modificable con la clave pública; falla lo que depende de esos dos pasos.
+- `npm audit` sin vulnerabilidades y ninguna clave secreta en `dist/`.
+- Comprobado en el navegador con base de datos en memoria, Supabase Auth simulado y sin Realtime: aviso de nombre no permitido, registro y borrado de cuenta.
+
 **Criterios de aceptación**
-- [ ] `POST /score { count: 500 }` a los 5 s queda recortado y la partida marcada.
-- [ ] Un `score` falso por el canal `match:<id>` no cambia el resultado.
-- [ ] Los límites de la tabla del Plan 08 §4 se cumplen.
+- [x] `POST /score { count: 500 }` a los 5 s queda recortado y la partida marcada.
+  - Resultado: prueba de la API con PGlite (`tests/server/hardening.test.ts`): queda en 27.
+- [x] Un `score` falso por el canal `match:<id>` no cambia el resultado.
+  - Resultado: por revisión del código (no se probó enviando uno falso). La API no escucha ese canal; el cliente solo usa ese número para dibujar el marcador en vivo, y Resultados pide el resultado a la API.
+- [x] Los límites de la tabla del Plan 08 §4 se cumplen.
+  - Resultado: pruebas de la API con PGlite, también con peticiones a la vez. El tope de 50 solicitudes pendientes ya existía desde la Fase 8.
 - [ ] En la red del navegador solo hay peticiones al propio sitio y a Supabase.
+  - En las pantallas probadas en local solo hubo peticiones al propio sitio y al Supabase simulado, y la CSP bloquea el resto. Falta mirarlo en producción, también durante Práctica y una batalla.
 
 ## Fase 10 (opcional) — Ver al rival
 **Planes:** 10 (cámara del rival). Primero el esqueleto del rival; el video con WebRTC solo si hace falta.

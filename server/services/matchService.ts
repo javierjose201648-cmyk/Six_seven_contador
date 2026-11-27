@@ -8,6 +8,7 @@ import { isOver, newMatch, stepMatch } from '../../shared/matchMachine.js';
 import type { MatchEffect, MatchMode, MatchState, PlayerEvent } from '../../shared/matchMachine.js';
 import { outcomeFor, recordChange } from '../../shared/matchResult.js';
 import type { PlayerIndex } from '../../shared/matchResult.js';
+import { DELETED_PLAYER_NAME } from '../../shared/protocol.js';
 import type { MatchDto, UserNotice } from '../../shared/protocol.js';
 import { returnsToQueue } from '../../shared/queueRules.js';
 import { cancelInvitesOf, describeInvites } from '../db/invitesRepo.js';
@@ -30,7 +31,13 @@ interface Applied {
   effects: MatchEffect[];
 }
 
-const playerIds = (row: MatchRow): [string, string] => [row.player1Id, row.player2Id];
+/** A seat is null once that account is deleted. */
+const playerIds = (row: MatchRow): [string | null, string | null] => [
+  row.player1Id,
+  row.player2Id,
+];
+
+type Players = [Profile | null, Profile | null];
 
 function indexOf(row: MatchRow, userId: string): PlayerIndex | null {
   if (row.player1Id === userId) return 0;
@@ -47,7 +54,10 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
   async function addToRecords(tx: Db, row: MatchRow, state: MatchState): Promise<void> {
     const ids = playerIds(row);
     // Always in the same order, so that two matches closing at once cannot deadlock.
-    for (const index of ids[0] < ids[1] ? ([0, 1] as const) : ([1, 0] as const)) {
+    const order = (ids[0] ?? '') < (ids[1] ?? '') ? ([0, 1] as const) : ([1, 0] as const);
+    for (const index of order) {
+      const id = ids[index];
+      if (id === null) continue;
       const change = recordChange(outcomeFor(state.result!, index));
       await tx
         .update(profiles)
@@ -56,7 +66,7 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
           losses: sql`${profiles.losses} + ${change.losses}`,
           draws: sql`${profiles.draws} + ${change.draws}`,
         })
-        .where(eq(profiles.id, ids[index]));
+        .where(eq(profiles.id, id));
     }
   }
 
@@ -69,10 +79,11 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     const queuedAt = [row.player1QueuedAt, row.player2QueuedAt];
     for (const index of [0, 1] as const) {
       const joined = queuedAt[index];
+      const userId = ids[index];
       const ready = state.players[index].ready;
-      if (!joined || !returnsToQueue(row.mode, state.endReason, ready)) continue;
+      if (!userId || !joined || !returnsToQueue(row.mode, state.endReason, ready)) continue;
       await saveEntry(tx, {
-        userId: ids[index],
+        userId,
         joinedAt: joined.getTime(),
         lastSeenAt: Math.min(now(), state.readyDeadline),
         lastOpponentId: ids[index === 0 ? 1 : 0],
@@ -106,17 +117,20 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     });
   }
 
-  async function profilesOf(row: MatchRow): Promise<[Profile, Profile]> {
-    const found = await db.select().from(profiles).where(inArray(profiles.id, playerIds(row)));
-    const [first, second] = playerIds(row).map((id) => found.find((p) => p.id === id)!);
+  async function profilesOf(row: MatchRow): Promise<Players> {
+    const ids = playerIds(row).filter((id) => id !== null);
+    const found = await db.select().from(profiles).where(inArray(profiles.id, ids));
+    const [first, second] = playerIds(row).map((id) => found.find((p) => p.id === id) ?? null);
     return [first!, second!];
   }
 
-  async function notify({ row, state, effects }: Applied, players: [Profile, Profile]) {
+  async function notify({ row, state, effects }: Applied, players: Players) {
     const matchId = row.id;
     const sends: Promise<void>[] = [];
-    const send = (index: PlayerIndex, notice: UserNotice) =>
-      sends.push(notifier.toUser(playerIds(row)[index], notice));
+    const send = (index: PlayerIndex, notice: UserNotice) => {
+      const to = playerIds(row)[index];
+      if (to !== null) sends.push(notifier.toUser(to, notice));
+    };
 
     for (const effect of effects) {
       if (effect.type === 'opponentLeft') {
@@ -130,7 +144,9 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
           const { startsAt, endsAt } = state;
           send(index, { type: 'match.countdown', matchId, startsAt: startsAt!, endsAt: endsAt! });
         } else if (effect.type === 'ended') {
-          const { wins, losses, draws } = players[index];
+          const player = players[index];
+          if (!player) continue;
+          const { wins, losses, draws } = player;
           send(index, {
             type: 'match.ended',
             matchId,
@@ -150,11 +166,13 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     await Promise.all(sends);
   }
 
-  function toDto({ row, state }: Applied, players: [Profile, Profile], me: PlayerIndex): MatchDto {
+  function toDto({ row, state }: Applied, players: Players, me: PlayerIndex): MatchDto {
     const them = me === 0 ? 1 : 0;
     const mine = state.players[me];
     const theirs = state.players[them];
-    const { wins, losses, draws } = players[me];
+    // Whoever is asking has an account; the other one may have deleted theirs.
+    const { wins, losses, draws } = players[me]!;
+    const rival = players[them];
     return {
       id: row.id,
       mode: row.mode,
@@ -167,9 +185,9 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
         left: mine.leftAt !== null,
       },
       opponent: {
-        id: players[them].id,
-        username: players[them].username,
-        wins: players[them].wins,
+        id: rival?.id ?? null,
+        username: rival?.username ?? DELETED_PLAYER_NAME,
+        wins: rival?.wins ?? 0,
         ready: theirs.ready,
         score: theirs.score,
         leftAt: theirs.leftAt,
@@ -251,8 +269,8 @@ export function createMatchService({ db, notifier, now }: MatchServiceDeps) {
     const players = await profilesOf(row);
     await Promise.all(
       ([0, 1] as const).map((index) => {
-        const opponent = players[index === 0 ? 1 : 0];
-        return notifier.toUser(playerIds(row)[index], {
+        const opponent = players[index === 0 ? 1 : 0]!;
+        return notifier.toUser(playerIds(row)[index]!, {
           type: 'match.found',
           matchId: row.id,
           mode: row.mode,

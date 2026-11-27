@@ -69,6 +69,11 @@ export const STRINGS = {
   friendsOnline: 'Amigos en línea',
   nobodyOnline: 'Ningún amigo en línea.',
   inviteFriend: '¿Invitar a un amigo?',
+  usernameNotAllowed: 'Ese nombre no se puede usar. Elige otro',
+  registerLimit: 'Se crearon demasiadas cuentas desde esta red. Inténtalo en una hora',
+  deleteAccount: 'Borrar cuenta',
+  confirmDeleteAccount:
+    '¿Borrar tu cuenta? Se pierden tu nombre, tus amigos y tus estadísticas. No se puede deshacer.',
 } as const;
 
 const ERRORS: Record<ClientErrorCode, string> = {
@@ -89,6 +94,7 @@ const ERRORS: Record<ClientErrorCode, string> = {
   match_busy: 'No se puede: uno de los dos ya está en una partida',
   invite_pending: 'Ya mandaste un reto: espera la respuesta o cancélalo',
   invite_gone: 'Ese reto ya no está disponible',
+  rate_limited: 'Vas muy rápido. Espera un momento e inténtalo de nuevo',
 };
 
 export function errorText(code: ClientErrorCode): string {

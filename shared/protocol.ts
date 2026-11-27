@@ -117,6 +117,9 @@ export type CreateInviteResponse = { invite: InviteDto } | AcceptInviteResponse;
 
 // --- Matches (Plan 04) ---
 
+/** Shown instead of the name of a deleted account. No username can carry a space. */
+export const DELETED_PLAYER_NAME = 'Jugador eliminado';
+
 /** A match as one of its players sees it. Times are in ms on the server clock. */
 export interface MatchDto {
   id: string;
@@ -124,7 +127,8 @@ export interface MatchDto {
   status: MatchStatus;
   you: { ready: boolean; score: number; seq: number; final: boolean; left: boolean };
   opponent: {
-    id: string;
+    /** Null if they deleted their account. */
+    id: string | null;
     username: string;
     wins: number;
     ready: boolean;
@@ -163,6 +167,7 @@ export const ERROR_CODES = [
   'match_busy',
   'invite_pending',
   'invite_gone',
+  'rate_limited',
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

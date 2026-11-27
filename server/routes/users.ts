@@ -9,6 +9,8 @@ import { findProfileById, findProfileByUsername } from '../db/profilesRepo.js';
 import type { Db } from '../db/types.js';
 import { apiError } from '../errors.js';
 import { toUserDto } from '../profileDto.js';
+import type { Limiter } from '../rateLimit.js';
+import type { AccountService } from '../services/accountService.js';
 import type { FriendService } from '../services/friendService.js';
 import type { MatchService } from '../services/matchService.js';
 
@@ -17,6 +19,8 @@ export function userRoutes(deps: {
   auth: AuthProvider;
   matches: MatchService;
   friends: FriendService;
+  accounts: AccountService;
+  limiter: Limiter;
 }) {
   const app = new Hono<{ Variables: AuthVariables }>();
   const auth = requireAuth(deps.auth);
@@ -33,8 +37,16 @@ export function userRoutes(deps: {
     return c.json(response);
   });
 
+  // Only ever my own: who is asking comes from the token (Plan 08).
+  app.delete('/me', auth, async (c) => {
+    const result = await deps.accounts.remove(c.get('userId'));
+    if ('ok' in result) return c.json(result);
+    const status = result.error === 'match_busy' ? 409 : 500;
+    return apiError(c, status, result.error, result.error);
+  });
+
   // Before `/users/:username`, which would take "search" as a name.
-  app.get('/users/search', auth, async (c) => {
+  app.get('/users/search', auth, deps.limiter.perUser('search'), async (c) => {
     const q = c.req.query('q') ?? '';
     const fits = q.length >= SEARCH_MIN_CHARS && q.length <= USERNAME_MAX;
     if (!fits || !USERNAME_PATTERN.test(q)) {

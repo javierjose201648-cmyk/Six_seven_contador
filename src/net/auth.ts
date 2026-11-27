@@ -1,4 +1,4 @@
-import { internalEmail, validateUsername } from '../../shared/username';
+import { internalEmail, isWellFormedUsername } from '../../shared/username';
 import { api, ClientError } from './api';
 import { getSupabase } from './supabase';
 
@@ -11,7 +11,7 @@ function requireClient() {
 export async function login(username: string, password: string): Promise<void> {
   const client = requireClient();
   // A name that cannot exist gets the same answer as a wrong password.
-  if (validateUsername(username)) throw new ClientError('invalid_credentials');
+  if (!isWellFormedUsername(username)) throw new ClientError('invalid_credentials');
   const { error } = await client.auth.signInWithPassword({
     email: internalEmail(username),
     password,

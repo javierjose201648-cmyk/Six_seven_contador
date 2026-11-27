@@ -5,12 +5,17 @@ import { friendRequestSchema } from '../../shared/protocol.js';
 import type { AuthProvider } from '../auth/provider.js';
 import { requireAuth } from '../auth/verify.js';
 import type { AuthVariables } from '../auth/verify.js';
+import type { Limiter } from '../rateLimit.js';
 import { ruleError } from '../errors.js';
 import type { FriendOutcome, FriendService } from '../services/friendService.js';
 
 type Env = { Variables: AuthVariables };
 
-export function friendRoutes(deps: { auth: AuthProvider; friends: FriendService }) {
+export function friendRoutes(deps: {
+  auth: AuthProvider;
+  friends: FriendService;
+  limiter: Limiter;
+}) {
   const app = new Hono<Env>();
   const auth = requireAuth(deps.auth);
   const { friends } = deps;
@@ -22,7 +27,7 @@ export function friendRoutes(deps: { auth: AuthProvider; friends: FriendService 
   app.get('/', auth, async (c) => c.json(await friends.friends(c.get('userId'))));
   app.get('/requests', auth, async (c) => c.json(await friends.requests(c.get('userId'))));
 
-  app.post('/requests', auth, async (c) => {
+  app.post('/requests', auth, deps.limiter.perUser('friendRequest'), async (c) => {
     const body = friendRequestSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return ruleError(c, 'invalid_request');
     return answer(c, await friends.send(c.get('userId'), body.data.username));

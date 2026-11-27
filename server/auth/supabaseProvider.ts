@@ -28,6 +28,7 @@ export function createSupabaseAuthProvider(url: string, serviceRoleKey: string):
     async deleteUser(id) {
       const { error } = await admin.auth.admin.deleteUser(id);
       if (error) console.error('deleteUser failed', error.code, error.message);
+      return !error;
     },
   };
 }

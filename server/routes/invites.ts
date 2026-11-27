@@ -4,10 +4,15 @@ import { createInviteSchema } from '../../shared/protocol.js';
 import type { AuthProvider } from '../auth/provider.js';
 import { requireAuth } from '../auth/verify.js';
 import type { AuthVariables } from '../auth/verify.js';
+import type { Limiter } from '../rateLimit.js';
 import { ruleError } from '../errors.js';
 import type { InviteService } from '../services/inviteService.js';
 
-export function inviteRoutes(deps: { auth: AuthProvider; invites: InviteService }) {
+export function inviteRoutes(deps: {
+  auth: AuthProvider;
+  invites: InviteService;
+  limiter: Limiter;
+}) {
   const app = new Hono<{ Variables: AuthVariables }>();
   const auth = requireAuth(deps.auth);
   const { invites } = deps;
@@ -15,7 +20,7 @@ export function inviteRoutes(deps: { auth: AuthProvider; invites: InviteService 
 
   app.get('/', auth, async (c) => c.json(await invites.list(c.get('userId'))));
 
-  app.post('/', auth, async (c) => {
+  app.post('/', auth, deps.limiter.perUser('invite'), async (c) => {
     const body = createInviteSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return ruleError(c, 'invalid_request');
     const result = await invites.create(c.get('userId'), body.data.toUserId);

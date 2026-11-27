@@ -6,12 +6,17 @@ import { finalRequestSchema, scoreRequestSchema } from '../../shared/protocol.js
 import type { AuthProvider } from '../auth/provider.js';
 import { requireAuth } from '../auth/verify.js';
 import type { AuthVariables } from '../auth/verify.js';
+import type { Limiter } from '../rateLimit.js';
 import { apiError } from '../errors.js';
 import type { MatchService } from '../services/matchService.js';
 
 type Env = { Variables: AuthVariables };
 
-export function matchRoutes(deps: { auth: AuthProvider; matches: MatchService }) {
+export function matchRoutes(deps: {
+  auth: AuthProvider;
+  matches: MatchService;
+  limiter: Limiter;
+}) {
   const app = new Hono<Env>();
   const auth = requireAuth(deps.auth);
 
@@ -34,7 +39,7 @@ export function matchRoutes(deps: { auth: AuthProvider; matches: MatchService })
   app.get('/:id', auth, (c) => answer(c, null));
   app.post('/:id/ready', auth, (c) => answer(c, { type: 'ready' }));
   app.post('/:id/leave', auth, (c) => answer(c, { type: 'leave' }));
-  app.post('/:id/score', auth, async (c) => {
+  app.post('/:id/score', auth, deps.limiter.perUser('score'), async (c) => {
     const data = scoreRequestSchema.safeParse(await body(c));
     return data.success ? answer(c, { type: 'score', ...data.data }) : invalid(c);
   });

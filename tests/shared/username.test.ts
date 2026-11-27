@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   internalEmail,
+  isWellFormedUsername,
   usernameLower,
   validatePassword,
   validateUsername,
@@ -22,6 +23,29 @@ describe('validateUsername', () => {
     expect(validateUsername('admin')).toBe('invalid_username');
     expect(validateUsername('AdMiN')).toBe('invalid_username');
   });
+
+  it.each([
+    'mierda',
+    'El_Pendejo67',
+    'm_i_e_r_d_a',
+    'M1ERDA',
+    'puta',
+    'la_puta_67',
+    'puta2000',
+    'p3ne',
+    'HITLER',
+  ])('rejects the offensive name %s', (name) => {
+    expect(validateUsername(name)).toBe('invalid_username');
+    // Signing in only looks at the form: an account made before the rule still gets in.
+    expect(isWellFormedUsername(name)).toBe(true);
+  });
+
+  it.each(['computadora', 'disputa_67', 'Vergara', 'analista', 'penelope', 'Essex', 'calculo'])(
+    'accepts the innocent name %s',
+    (name) => {
+      expect(validateUsername(name)).toBeNull();
+    },
+  );
 });
 
 describe('validatePassword', () => {

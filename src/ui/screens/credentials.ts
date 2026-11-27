@@ -1,5 +1,5 @@
 /** Registration and sign-in: the same form, with a repeated password when registering. */
-import { validatePassword, validateUsername } from '../../../shared/username';
+import { isWellFormedUsername, validatePassword, validateUsername } from '../../../shared/username';
 import { loadAccount } from '../../app/account';
 import { ClientError } from '../../net/api';
 import { login, register } from '../../net/auth';
@@ -32,7 +32,8 @@ function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creati
     if (!creating) return true;
     const name = username.input.value;
     const pass = password.input.value;
-    username.error.textContent = name && validateUsername(name) ? STRINGS.usernameHint : '';
+    const refused = isWellFormedUsername(name) ? STRINGS.usernameNotAllowed : STRINGS.usernameHint;
+    username.error.textContent = name && validateUsername(name) ? refused : '';
     password.error.textContent = pass && validatePassword(pass) ? STRINGS.passwordHint : '';
     const again = repeat.input.value;
     repeat.error.textContent = again && again !== pass ? STRINGS.passwordMismatch : '';
@@ -76,7 +77,8 @@ function mountForm(root: HTMLElement, { store, navigate }: ScreenContext, creati
         console.error(error);
         const code = error instanceof ClientError ? error.code : 'internal_error';
         const target = code === 'username_taken' ? username.error : formError;
-        target.textContent = errorText(code);
+        target.textContent =
+          creating && code === 'rate_limited' ? STRINGS.registerLimit : errorText(code);
         sending = false;
         updateSubmit();
       });

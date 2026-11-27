@@ -30,6 +30,7 @@ Lee estos documentos antes de implementar algo:
 - `npm test`: Vitest.
 - `npm run typecheck`: `tsc --noEmit`.
 - `npm run check:realtime`: comprueba las reglas de los canales contra el Supabase de desarrollo (crea y borra usuarios de prueba).
+- `npm run check:security`: comprueba contra el Supabase de desarrollo que la clave pública no puede leer ni escribir tablas ni crear cuentas (crea y borra usuarios de prueba).
 
 ## Teclas
 - `D`: panel debug. `R`: grabar / descargar el JSON de puntos. Barra espaciadora: contador a 0 (en una batalla no hace nada).

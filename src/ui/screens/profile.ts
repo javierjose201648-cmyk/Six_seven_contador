@@ -1,15 +1,18 @@
+import { deleteAccount } from '../../app/account';
 import { api, ClientError } from '../../net/api';
+import { confirmDialog } from '../components/modal';
 import { presenceDot } from '../components/presenceDot';
-import { el, link } from '../dom';
+import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
 import { dateText, errorText, STRINGS, winRateText } from '../strings';
 import { recordList } from './record';
 import type { Screen } from './types';
 
 export function profileScreen(username: string): Screen {
-  return (root, { store }) => {
+  return (root, { store, social, navigate }) => {
     let left = false;
     let releaseDot = (): void => {};
+    let closeDialog = (): void => {};
     const content = el('div', {}, [el('p', {}, [STRINGS.loading])]);
     root.append(
       el('main', { class: 'card center' }, [
@@ -17,6 +20,20 @@ export function profileScreen(username: string): Screen {
         content,
         link(STRINGS.home, PATHS.home),
       ]),
+    );
+
+    const erase = (): void => {
+      remove.disabled = true;
+      const done = deleteAccount(store).then(() => navigate(PATHS.welcome));
+      social.report(done.finally(() => (remove.disabled = false)));
+    };
+    const remove = button(
+      STRINGS.deleteAccount,
+      () => {
+        const { confirmDeleteAccount, deleteAccount: confirmText } = STRINGS;
+        closeDialog = confirmDialog(root, confirmDeleteAccount, confirmText, erase);
+      },
+      'button small danger',
     );
 
     const load = (): void => {
@@ -34,6 +51,10 @@ export function profileScreen(username: string): Screen {
             el('p', { class: 'note' }, [`${STRINGS.since} ${dateText(profile.createdAt)}`]),
             recordList(wins, losses, draws),
             el('p', {}, [`${STRINGS.winRate}: ${winRateText(wins, losses, draws)}`]),
+            // Only on my own profile.
+            ...(profile.id === store.get().user?.id
+              ? [el('div', { class: 'actions' }, [remove])]
+              : []),
           );
         })
         .catch((error: unknown) => {
@@ -55,6 +76,7 @@ export function profileScreen(username: string): Screen {
 
     return () => {
       left = true;
+      closeDialog();
       releaseDot();
       unsubscribe();
     };

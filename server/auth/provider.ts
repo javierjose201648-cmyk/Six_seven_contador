@@ -8,5 +8,6 @@ export interface AuthProvider {
   /** Returns the user id behind an access token, or null if it is invalid or expired. */
   verifyToken(token: string): Promise<string | null>;
   createUser(email: string, password: string): Promise<CreateUserResult>;
-  deleteUser(id: string): Promise<void>;
+  /** False if the account could not be deleted. */
+  deleteUser(id: string): Promise<boolean>;
 }

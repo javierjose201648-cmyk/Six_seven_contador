@@ -77,6 +77,11 @@ Mandar a la API los **puntos del cuerpo** (los 11 que ya se graban con la tecla 
 3. Fase 6: `scoreValidator` + pruebas + calibrar `MAX_COUNT_RATE` con los fixtures.
 4. Fase 9: límites, `flagged`, borrar cuenta, revisión de seguridad completa.
 
+## Cómo quedó (Fase 9)
+- **Registro directo:** además de la API, Supabase Auth permite crear cuentas con la clave pública. Se apaga "Allow new users to sign up" en cada proyecto; `npm run check:security` lo comprueba.
+- **Límites:** `server/rateLimit.ts`, una fila por clave en `rate_limits`, ventana fija desde la primera petición. El de registro cuenta cuentas creadas y guarda la IP con hash.
+- **Borrar cuenta:** no se permite en plena partida (`409 match_busy`). `matches.player1_id` y `player2_id` quedan en `null` (`0007_hardening.sql`).
+
 ## Criterios de aceptación
 - [ ] Buscar `SERVICE_ROLE` en el build del cliente (`dist/`) no encuentra nada.
 - [ ] Con la clave pública, desde la consola, no puedo escribir en ninguna tabla.

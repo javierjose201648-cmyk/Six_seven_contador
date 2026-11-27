@@ -37,6 +37,12 @@ export async function refreshAccount(store: Store): Promise<void> {
   }
 }
 
+/** Deletes the account for good and leaves this browser signed out. */
+export async function deleteAccount(store: Store): Promise<void> {
+  await api.deleteAccount();
+  await signOut(store);
+}
+
 export async function signOut(store: Store): Promise<void> {
   await logout();
   store.set({ status: 'ready', user: null });
