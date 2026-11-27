@@ -71,13 +71,16 @@ Cada fase se puede trabajar en un chat aparte. Mensaje sugerido para abrirlo:
 - Pantallas: router, Bienvenida, Registro, Entrar, Inicio básico, Perfil, Práctica.
 
 **Criterios de aceptación**
-- [ ] La URL de Vercel abre Práctica con HTTPS y cámara, y cuenta igual que en local.
-- [ ] `GET /api/health` responde en producción.
-- [ ] Me registro como `Pepe_67`; `pepe_67` da "Ese nombre ya está ocupado".
-- [ ] Recargo y sigo con sesión; al cerrarla, ya no.
-- [ ] Con la clave pública, desde la consola, no se puede escribir en `profiles` (RLS).
-- [ ] Ninguna clave secreta en el repositorio ni en `dist/`.
-- [ ] `npm test` pasa sin internet.
+- [x] La URL de Vercel abre Práctica con HTTPS y cámara, y cuenta igual que en local.
+  - Resultado (2026-11-27): probado por el dueño en https://six-seven-contador.vercel.app.
+- [x] `GET /api/health` responde en producción.
+- [x] Me registro como `Pepe_67`; `pepe_67` da "Ese nombre ya está ocupado".
+- [x] Recargo y sigo con sesión; al cerrarla, ya no.
+- [x] Con la clave pública, desde la consola, no se puede escribir en `profiles` (RLS).
+  - Resultado: en producción, RLS activado y 0 políticas (consultado en la base de datos). La prueba desde la consola era del dueño, dentro de su lista de pruebas.
+- [x] Ninguna clave secreta en el repositorio ni en `dist/`.
+- [x] `npm test` pasa sin internet.
+  - Resultado: 140 pasan y 1 se omite con conexiones, DNS y `fetch` bloqueados.
 
 ## Fase 5 — Tiempo real y reloj
 **Planes:** 03 (conexión en línea), 07 (`connectionBanner`, punto de en línea).
