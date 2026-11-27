@@ -78,8 +78,33 @@ describe('lobby', () => {
 });
 
 describe('match:<id> and other topics', () => {
-  it('are closed while there are no matches (phase 6)', async () => {
-    for (const topic of [`match:${OTHER}`, 'cualquier-otro']) {
+  const MATCH = '33333333-3333-4333-8333-333333333333';
+  const FOREIGN = '44444444-4444-4444-8444-444444444444';
+  const THIRD = '55555555-5555-4555-8555-555555555555';
+
+  beforeAll(async () => {
+    for (const [index, id] of [ME, OTHER, THIRD].entries()) {
+      await t.pg.query('insert into auth.users (id) values ($1)', [id]);
+      await t.pg.query(
+        'insert into public.profiles (id, username, username_lower) values ($1, $2, $2)',
+        [id, `u${index}`],
+      );
+    }
+    const insert = `insert into public.matches
+      (id, mode, status, player1_id, player2_id, ready_deadline)
+      values ($1, 'random', 'finished', $2, $3, now())`;
+    await t.pg.query(insert, [MATCH, ME, OTHER]);
+    await t.pg.query(insert, [FOREIGN, OTHER, THIRD]);
+  });
+
+  it('is open to its two players', async () => {
+    expect(await canListen(`match:${MATCH}`, 'broadcast')).toBe(true);
+    expect(await canWrite(`match:${MATCH}`, 'broadcast')).toBe(true);
+    expect(await canWrite(`match:${MATCH}`, 'presence')).toBe(true);
+  });
+
+  it('is closed to anybody else, as is any other topic', async () => {
+    for (const topic of [`match:${FOREIGN}`, `match:${OTHER}`, 'match:x', 'cualquier-otro']) {
       expect(await canListen(topic, 'broadcast')).toBe(false);
       expect(await canWrite(topic, 'broadcast')).toBe(false);
       expect(await canWrite(topic, 'presence')).toBe(false);

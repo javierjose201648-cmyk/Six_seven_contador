@@ -4,6 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { createApp } from '../../server/app';
 import type { AuthProvider, CreateUserResult } from '../../server/auth/provider';
+import type { Notifier } from '../../server/realtime/notify';
+import type { MatchNotice, UserNotice } from '../../shared/protocol';
 
 const MIGRATIONS = join(import.meta.dirname, '../../supabase/migrations');
 
@@ -37,6 +39,19 @@ export class FakeAuth implements AuthProvider {
   }
 }
 
+/** Keeps what the API would have sent through Realtime. */
+export class FakeNotifier implements Notifier {
+  readonly sent: { to: string; notice: UserNotice | MatchNotice }[] = [];
+
+  async toUser(userId: string, notice: UserNotice): Promise<void> {
+    this.sent.push({ to: userId, notice });
+  }
+
+  async toMatch(matchId: string, notice: MatchNotice): Promise<void> {
+    this.sent.push({ to: matchId, notice });
+  }
+}
+
 /** The little of Supabase that the migrations lean on: Auth's users and Realtime's rule hooks. */
 const SUPABASE_STAND_IN = `
   create role anon;
@@ -55,7 +70,7 @@ const SUPABASE_STAND_IN = `
 `;
 
 /** An in-process Postgres with the real migrations over the stand-in of Supabase. */
-export async function createTestApp() {
+export async function createTestApp({ devRoutes = false } = {}) {
   const pg = new PGlite();
   await pg.exec(SUPABASE_STAND_IN);
   for (const file of readdirSync(MIGRATIONS).sort()) {
@@ -63,6 +78,8 @@ export async function createTestApp() {
   }
   const db = drizzle(pg);
   const auth = new FakeAuth(pg);
-  const app = createApp(() => ({ db, auth }));
-  return { app, auth, db, pg };
+  const notifier = new FakeNotifier();
+  const clock = { now: Date.parse('2026-01-01T00:00:00Z') };
+  const app = createApp(() => ({ db, auth, notifier, now: () => clock.now, devRoutes }));
+  return { app, auth, db, pg, notifier, clock };
 }

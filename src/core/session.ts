@@ -24,14 +24,24 @@ export interface SessionStep {
   autoReset: boolean;
 }
 
+export interface SessionOptions {
+  /** False during a match: leaving the frame keeps the count (D19 applies only to Práctica). */
+  autoReset?: boolean;
+}
+
 /** One frame. `person` is whoever is in front of the camera, or null. */
-export function stepSession(state: SessionState, person: Person | null, t: number): SessionStep {
+export function stepSession(
+  state: SessionState,
+  person: Person | null,
+  t: number,
+  { autoReset = true }: SessionOptions = {},
+): SessionStep {
   const { state: player, cycleStep } = stepPlayer(state.player, person, t);
   if (person) return { state: { player, absentSince: null }, cycleStep, autoReset: false };
 
   const absentSince = state.absentSince ?? t;
   const counting = player.cycle !== INITIAL_CYCLE_STATE;
-  if (counting && t - absentSince >= ABSENT_RESET_MS) {
+  if (autoReset && counting && t - absentSince >= ABSENT_RESET_MS) {
     return {
       state: { player: { ...player, cycle: INITIAL_CYCLE_STATE }, absentSince },
       cycleStep,

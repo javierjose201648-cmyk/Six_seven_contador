@@ -1,4 +1,5 @@
 import { signOut } from '../../app/account';
+import { devMatchForm } from '../components/devMatch';
 import { presenceDot } from '../components/presenceDot';
 import { button, el, link } from '../dom';
 import { PATHS } from '../routes';
@@ -12,12 +13,15 @@ export const homeScreen: Screen = (root, { store, navigate }) => {
   let record = recordList(user.wins, user.losses, user.draws);
   const dot = presenceDot(store, user.id);
   const profile = link(STRINGS.myProfile, PATHS.profile(user.username));
+  const dev = devMatchForm(store);
   root.append(
     el('main', { class: 'card center' }, [
       el('h1', {}, [user.username]),
       dot.element,
       record,
       link(STRINGS.practice, PATHS.practice, 'button primary'),
+      link(STRINGS.cameraCheck, PATHS.camera),
+      dev.element,
       profile,
       button(STRINGS.signOut, () => {
         void signOut(store).then(() => navigate(PATHS.welcome));
@@ -44,5 +48,6 @@ export const homeScreen: Screen = (root, { store, navigate }) => {
   return () => {
     unsubscribe();
     dot.release();
+    dev.release();
   };
 };

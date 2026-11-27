@@ -1,6 +1,10 @@
 import type {
   ApiErrorBody,
+  DevMatchResponse,
   ErrorCode,
+  FinalRequest,
+  MatchDto,
+  ScoreRequest,
   MeResponse,
   PublicProfileDto,
   RegisterRequest,
@@ -59,4 +63,17 @@ export const api = {
   me: () => request<MeResponse>('/me'),
   profile: (username: string) =>
     request<PublicProfileDto>(`/users/${encodeURIComponent(username)}`),
+  match: (id: string) => request<MatchDto>(`/matches/${id}`),
+  ready: (id: string) => request<MatchDto>(`/matches/${id}/ready`, { method: 'POST' }),
+  score: (id: string, data: ScoreRequest) =>
+    request<MatchDto>(`/matches/${id}/score`, { method: 'POST', body: JSON.stringify(data) }),
+  final: (id: string, data: FinalRequest) =>
+    request<MatchDto>(`/matches/${id}/final`, { method: 'POST', body: JSON.stringify(data) }),
+  leave: (id: string) => request<MatchDto>(`/matches/${id}/leave`, { method: 'POST' }),
+  /** Temporary: only where the development routes are on. */
+  devMatch: (opponent: string) =>
+    request<DevMatchResponse>('/dev/match', {
+      method: 'POST',
+      body: JSON.stringify({ opponent }),
+    }),
 };

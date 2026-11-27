@@ -1,4 +1,6 @@
-import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { EndReason, MatchMode, MatchStatus } from '../../shared/matchMachine.js';
+import type { MatchResult } from '../../shared/matchResult.js';
 
 /** Mirrors supabase/migrations/0001_profiles.sql. Keep both in sync. */
 export const profiles = pgTable(
@@ -16,3 +18,36 @@ export const profiles = pgTable(
 );
 
 export type Profile = typeof profiles.$inferSelect;
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+
+/** Mirrors supabase/migrations/0004_matches.sql (indexes and checks live only there). */
+export const matches = pgTable('matches', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  mode: text('mode').$type<MatchMode>().notNull(),
+  status: text('status').$type<MatchStatus>().notNull(),
+  player1Id: uuid('player1_id').notNull(),
+  player2Id: uuid('player2_id').notNull(),
+  player1Ready: boolean('player1_ready').notNull().default(false),
+  player2Ready: boolean('player2_ready').notNull().default(false),
+  player1Score: integer('player1_score').notNull().default(0),
+  player2Score: integer('player2_score').notNull().default(0),
+  player1Seq: integer('player1_seq').notNull().default(0),
+  player2Seq: integer('player2_seq').notNull().default(0),
+  player1SeenAt: time('player1_seen_at'),
+  player2SeenAt: time('player2_seen_at'),
+  player1Final: boolean('player1_final').notNull().default(false),
+  player2Final: boolean('player2_final').notNull().default(false),
+  player1LeftAt: time('player1_left_at'),
+  player2LeftAt: time('player2_left_at'),
+  readyDeadline: time('ready_deadline').notNull(),
+  startsAt: time('starts_at'),
+  endsAt: time('ends_at'),
+  result: text('result').$type<MatchResult>(),
+  endReason: text('end_reason').$type<EndReason>(),
+  flagged: boolean('flagged').notNull().default(false),
+  createdAt: time('created_at').notNull().defaultNow(),
+  finishedAt: time('finished_at'),
+});
+
+export type MatchRow = typeof matches.$inferSelect;

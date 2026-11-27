@@ -1,6 +1,6 @@
 /**
  * Joins my channels (one WebSocket for all) and validates what arrives. supabase-js reconnects and
- * rejoins by itself; `match:<id>` is joined from phase 6 on.
+ * rejoins by itself; `match:<id>` is joined by the battle (net/matchChannel.ts).
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NOTICE_EVENT, userChannel, userNoticeSchema } from '../../shared/protocol';

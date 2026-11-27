@@ -52,6 +52,21 @@ export const API_TIMEOUT_MS = 8000;
 /** Extra tries for requests that only read, so repeating them changes nothing. */
 export const API_READ_RETRIES = 1;
 
+// --- Battle (Plans 04 and 06) ---
+// The rules both sides need live in shared/gameRules.ts.
+export * from '../shared/gameRules';
+/** How long "¡YA!" stays on screen. */
+export const GO_MS = 500;
+/** The final count waits this long, for frames captured just before the end. */
+export const FINAL_SEND_DELAY_MS = 200;
+/** How often the battle checks deadlines and reports. */
+export const BATTLE_TICK_MS = 100;
+/** How often the match is asked again while nothing is being reported (notices may get lost). */
+export const MATCH_POLL_MS = 2000;
+export const COLLECTING_POLL_MS = 1000;
+/** The timer turns red for the last stretch. */
+export const TIMER_WARNING_MS = 10_000;
+
 // --- Measurement ---
 /** Sliding window used by the fps meters. */
 export const METER_WINDOW_MS = 1000;

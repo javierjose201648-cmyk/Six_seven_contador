@@ -2,14 +2,19 @@
  * Checks the Realtime channel rules against the real DEVELOPMENT project (they do not run in
  * PGlite). Creates two test users, tries what must work and what must fail, and deletes them.
  *
- *   npm run check:realtime        (reads .env.local; apply 0003_realtime.sql first)
+ *   npm run check:realtime        (reads .env.local; apply the migrations first)
  */
 import { createClient } from '@supabase/supabase-js';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { LOBBY_CHANNEL, matchChannel, NOTICE_EVENT, userChannel } from '../shared/protocol';
+import { createDb } from '../server/db/client';
+import { matches, profiles } from '../server/db/schema';
 import { createNotifier } from '../server/realtime/notify';
+import { newMatch } from '../shared/matchMachine';
+import { toColumns } from '../server/db/matchesRepo';
 import { isReplaced, onlineUserIds } from '../shared/presence';
 import type { LobbyPresence } from '../shared/protocol';
+import { joinMatchChannel } from '../src/net/matchChannel';
 import { connectRealtime } from '../src/net/realtime';
 
 /** How long something that must not arrive is waited for. */
@@ -184,6 +189,49 @@ async function checkApp(): Promise<void> {
   await friend.connection.close();
 }
 
+/** A real match row between two test users; deleting the users deletes it all. */
+async function checkMatchChannel(): Promise<void> {
+  console.log('\nCanal de la partida');
+  const [ana] = await createPlayer();
+  const [beto] = await createPlayer();
+  const [carla] = await createPlayer();
+  const db = createDb(required('DATABASE_URL'));
+  for (const player of [ana, beto]) {
+    const username = `check_${player.id.slice(0, 8)}`;
+    await db.insert(profiles).values({ id: player.id, username, usernameLower: username });
+  }
+  const [match] = await db
+    .insert(matches)
+    .values({
+      mode: 'random',
+      player1Id: ana.id,
+      player2Id: beto.id,
+      ...toColumns(newMatch(Date.now())),
+    })
+    .returning();
+  const id = match!.id;
+
+  const open = (player: Player) => {
+    const seen = { scores: [] as number[], present: new Set<string>() };
+    const channel = joinMatchChannel(player.client, id, player.id, {
+      onScore: (_, count) => seen.scores.push(count),
+      onPresence: (userIds) => (seen.present = new Set(userIds)),
+    });
+    return { channel, seen };
+  };
+  const first = open(ana);
+  const second = open(beto);
+  check(
+    'los dos jugadores entran a match:<id> y se ven',
+    await until(() => first.seen.present.has(beto.id) && second.seen.present.has(ana.id)),
+  );
+  first.channel.sendScore(7);
+  check('el conteo en vivo le llega al rival', await until(() => second.seen.scores.includes(7)));
+  check('un tercero no entra', !(await listen(carla.client, matchChannel(id))).joined);
+  await first.channel.close();
+  await second.channel.close();
+}
+
 async function run(): Promise<void> {
   const [ana, anaOtherTab] = await createPlayer();
   const [beto] = await createPlayer();
@@ -255,6 +303,7 @@ async function run(): Promise<void> {
 try {
   await run();
   await checkApp();
+  await checkMatchChannel();
 } finally {
   for (const client of clients) {
     await client.removeAllChannels();

@@ -6,7 +6,10 @@ export type Route =
   | { name: 'login' }
   | { name: 'home' }
   | { name: 'profile'; username: string }
-  | { name: 'practice' };
+  | { name: 'practice' }
+  | { name: 'camera' }
+  | { name: 'battle'; id: string }
+  | { name: 'result'; id: string };
 
 export const PATHS = {
   welcome: '#/',
@@ -15,7 +18,12 @@ export const PATHS = {
   home: '#/inicio',
   practice: '#/practica',
   profile: (username: string) => `#/perfil/${encodeURIComponent(username)}`,
+  camera: '#/camara',
+  battle: (id: string) => `#/batalla/${id}`,
+  result: (id: string) => `#/resultado/${id}`,
 } as const;
+
+const MATCH_ID = /^[0-9a-f-]{36}$/;
 
 export function parseRoute(hash: string): Route {
   const [first = '', second = ''] = hash.replace(/^#\/?/, '').split('/');
@@ -32,9 +40,23 @@ export function parseRoute(hash: string): Route {
       return /^[A-Za-z0-9_]+$/.test(second)
         ? { name: 'profile', username: second }
         : { name: 'home' };
+    case 'camara':
+      return { name: 'camera' };
+    case 'batalla':
+      return MATCH_ID.test(second) ? { name: 'battle', id: second } : { name: 'home' };
+    case 'resultado':
+      return MATCH_ID.test(second) ? { name: 'result', id: second } : { name: 'home' };
     default:
       return { name: 'welcome' };
   }
+}
+
+/** An unfinished match takes the player back to it from any screen but Práctica. */
+export function battleRedirect(route: Route, activeMatchId: string | null): string | null {
+  if (!activeMatchId || route.name === 'practice') return null;
+  return route.name === 'battle' && route.id === activeMatchId
+    ? null
+    : PATHS.battle(activeMatchId);
 }
 
 /** Returns the hash to move to, or null to stay. Práctica is open to everyone. */
@@ -48,6 +70,9 @@ export function redirectFor(route: Route, signedIn: boolean): string | null {
       return signedIn ? PATHS.home : null;
     case 'home':
     case 'profile':
+    case 'camera':
+    case 'battle':
+    case 'result':
       return signedIn ? null : PATHS.welcome;
   }
 }

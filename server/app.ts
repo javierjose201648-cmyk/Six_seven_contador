@@ -3,13 +3,21 @@ import type { AuthProvider } from './auth/provider.js';
 import { API_PREFIX } from './config.js';
 import type { Db } from './db/types.js';
 import { apiError } from './errors.js';
+import type { Notifier } from './realtime/notify.js';
 import { authRoutes } from './routes/auth.js';
+import { devRoutes } from './routes/dev.js';
+import { matchRoutes } from './routes/matches.js';
 import { timeRoutes } from './routes/time.js';
 import { userRoutes } from './routes/users.js';
+import { createMatchService } from './services/matchService.js';
 
 export interface AppDeps {
   db: Db;
   auth: AuthProvider;
+  notifier: Notifier;
+  /** Server clock, in ms; tests move it by hand. */
+  now?: () => number;
+  devRoutes?: boolean;
 }
 
 /**
@@ -22,8 +30,12 @@ export function createApp(getDeps: () => AppDeps): Hono {
   const buildRoutes = (): Hono => {
     const deps = getDeps();
     const built = new Hono().basePath(API_PREFIX);
+    const matches = createMatchService({ ...deps, now: deps.now ?? Date.now });
+    const devTools = deps.devRoutes ?? false;
     built.route('/auth', authRoutes(deps));
-    built.route('/', userRoutes(deps));
+    built.route('/matches', matchRoutes({ auth: deps.auth, matches }));
+    if (devTools) built.route('/dev', devRoutes({ ...deps, matches }));
+    built.route('/', userRoutes({ ...deps, matches, devTools }));
     built.notFound((c) => apiError(c, 404, 'not_found', 'Not found'));
     built.onError(handleError);
     return built;

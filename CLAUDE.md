@@ -32,7 +32,7 @@ Lee estos documentos antes de implementar algo:
 - `npm run check:realtime`: comprueba las reglas de los canales contra el Supabase de desarrollo (crea y borra usuarios de prueba).
 
 ## Teclas
-- `D`: panel debug. `R`: grabar / descargar el JSON de puntos. Barra espaciadora: contador a 0.
+- `D`: panel debug. `R`: grabar / descargar el JSON de puntos. Barra espaciadora: contador a 0 (en una batalla no hace nada).
 
 ## Reglas de trabajo
 - **La lógica es pura:** `src/core/**` no puede importar nada del DOM, de MediaPipe ni de la cámara. Recibe datos normalizados y devuelve estado. Todo lo de `core` lleva pruebas.

@@ -56,14 +56,26 @@ export class Camera {
   }
 
   /** Calls back once when the camera stops delivering for good (unplugged, permission revoked). */
-  onLost(callback: () => void): void {
-    this.track.addEventListener('ended', callback, { once: true });
+  onLost(callback: () => void, signal?: AbortSignal): void {
+    const options = { once: true, ...(signal ? { signal } : {}) };
+    this.track.addEventListener('ended', callback, options);
   }
 
-  /** Calls `onFrame` once per new video frame with its timestamp. */
-  start(onFrame: (t: number) => void): void {
+  get lost(): boolean {
+    return this.track.readyState === 'ended';
+  }
+
+  /**
+   * Calls `onFrame` once per new video frame with its timestamp. Returns what ends these calls
+   * without stopping the camera, so that another screen can reuse it.
+   */
+  start(onFrame: (t: number) => void): () => void {
+    let ended = false;
+    // The gap since an earlier loop is not a slow camera.
+    this.cameraMeter.reset();
+    this.processedMeter.reset();
     const handle: VideoFrameRequestCallback = (now, metadata) => {
-      if (this.stopped) return;
+      if (this.stopped || ended) return;
       this.video.requestVideoFrameCallback(handle);
       // presentedFrames also counts frames that arrived while a slow inference blocked the
       // callbacks, so a slow detector is not mistaken for a slow camera.
@@ -73,6 +85,9 @@ export class Camera {
       onFrame(this.lastT);
     };
     this.video.requestVideoFrameCallback(handle);
+    return () => {
+      ended = true;
+    };
   }
 
   stop(): void {

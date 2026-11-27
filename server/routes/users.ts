@@ -7,15 +7,27 @@ import { findProfileById, findProfileByUsername } from '../db/profilesRepo.js';
 import type { Db } from '../db/types.js';
 import { apiError } from '../errors.js';
 import { toUserDto } from '../profileDto.js';
+import type { MatchService } from '../services/matchService.js';
 
-export function userRoutes(deps: { db: Db; auth: AuthProvider }) {
+export function userRoutes(deps: {
+  db: Db;
+  auth: AuthProvider;
+  matches: MatchService;
+  devTools: boolean;
+}) {
   const app = new Hono<{ Variables: AuthVariables }>();
   const auth = requireAuth(deps.auth);
 
   app.get('/me', auth, async (c) => {
+    // First the match: closing an expired one changes the record read next.
+    const matchId = await deps.matches.activeMatchId(c.get('userId'));
     const profile = await findProfileById(deps.db, c.get('userId'));
     if (!profile) return apiError(c, 404, 'not_found', 'Profile not found');
-    const response: MeResponse = { user: toUserDto(profile), activeMatch: null };
+    const response: MeResponse = {
+      user: toUserDto(profile),
+      activeMatch: matchId ? { id: matchId } : null,
+      devTools: deps.devTools,
+    };
     return c.json(response);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, PATHS, redirectFor } from '../../src/ui/routes';
+import { battleRedirect, parseRoute, PATHS, redirectFor } from '../../src/ui/routes';
 import { errorText, winRateText } from '../../src/ui/strings';
 
 describe('parseRoute', () => {
@@ -35,6 +35,26 @@ describe('redirectFor', () => {
   it('leaves Práctica open to everyone', () => {
     expect(redirectFor({ name: 'practice' }, false)).toBeNull();
     expect(redirectFor({ name: 'practice' }, true)).toBeNull();
+  });
+});
+
+describe('battle routes', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+
+  it('reads the camera, battle and result paths', () => {
+    expect(parseRoute(PATHS.camera)).toEqual({ name: 'camera' });
+    expect(parseRoute(PATHS.battle(id))).toEqual({ name: 'battle', id });
+    expect(parseRoute(PATHS.result(id))).toEqual({ name: 'result', id });
+    expect(parseRoute('#/batalla/x')).toEqual({ name: 'home' });
+    expect(redirectFor({ name: 'battle', id }, false)).toBe(PATHS.welcome);
+  });
+
+  it('takes a player with an unfinished match back to it, except from Práctica', () => {
+    expect(battleRedirect({ name: 'home' }, id)).toBe(PATHS.battle(id));
+    expect(battleRedirect({ name: 'result', id }, id)).toBe(PATHS.battle(id));
+    expect(battleRedirect({ name: 'battle', id }, id)).toBeNull();
+    expect(battleRedirect({ name: 'practice' }, id)).toBeNull();
+    expect(battleRedirect({ name: 'home' }, null)).toBeNull();
   });
 });
 

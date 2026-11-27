@@ -1,12 +1,16 @@
 import { loadAccount } from '../app/account';
+import type { Notices } from '../app/notices';
 import type { Store } from '../app/store';
 import { button, el, link } from './dom';
-import { parseRoute, PATHS, redirectFor } from './routes';
+import { battleRedirect, parseRoute, PATHS, redirectFor } from './routes';
 import type { Route } from './routes';
+import { battleScreen } from './screens/battle';
+import { cameraCheckScreen } from './screens/cameraCheck';
 import { loginScreen, registerScreen } from './screens/credentials';
 import { homeScreen } from './screens/home';
 import { practiceScreen } from './screens/practice';
 import { profileScreen } from './screens/profile';
+import { resultsScreen } from './screens/results';
 import type { Screen, ScreenContext } from './screens/types';
 import { welcomeScreen } from './screens/welcome';
 import { errorText, STRINGS } from './strings';
@@ -25,15 +29,22 @@ function screenFor(route: Route): Screen {
       return profileScreen(route.username);
     case 'practice':
       return practiceScreen;
+    case 'camera':
+      return cameraCheckScreen;
+    case 'battle':
+      return battleScreen(route.id);
+    case 'result':
+      return resultsScreen(route.id);
   }
 }
 
-export function startRouter(root: HTMLElement, store: Store): void {
+export function startRouter(root: HTMLElement, store: Store, notices: Notices): void {
   let release: (() => void) | void;
   let mounted: string | null = null;
 
   const context: ScreenContext = {
     store,
+    notices,
     navigate(hash) {
       if (location.hash === hash) render();
       else location.hash = hash;
@@ -65,7 +76,9 @@ export function startRouter(root: HTMLElement, store: Store): void {
       mount('error', errorScreen);
       return;
     }
-    const redirect = redirectFor(route, user !== null);
+    const redirect =
+      redirectFor(route, user !== null) ??
+      (user ? battleRedirect(route, store.get().activeMatchId) : null);
     if (redirect) {
       location.replace(redirect);
       return;

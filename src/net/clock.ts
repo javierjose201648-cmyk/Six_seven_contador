@@ -11,6 +11,10 @@ const localNow = (): number => performance.timeOrigin + performance.now();
 
 export const serverNow = (): number => localNow() + offset;
 
+/** A server time in the timeline of the camera frames (`performance.now()`). */
+export const toFrameTime = (serverTime: number): number =>
+  serverTime - offset - performance.timeOrigin;
+
 async function takeSample(): Promise<ClockSample> {
   // A bare fetch: reading the session first would lengthen only one half of the round trip.
   const sentAt = localNow();

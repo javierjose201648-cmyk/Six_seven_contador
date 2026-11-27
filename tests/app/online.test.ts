@@ -1,5 +1,6 @@
 /** The connection of the signed-in user, with the network replaced by doubles. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createNotices } from '../../src/app/notices';
 import { startOnline } from '../../src/app/online';
 import { createStore, initialState } from '../../src/app/store';
 import type { LobbyPresence } from '../../shared/protocol';
@@ -99,6 +100,29 @@ describe('startOnline', () => {
     first.handlers.onPresence([first.me]);
     expect(store.get().realtime).toBe('off');
     expect(store.get().onlineIds.size).toBe(0);
+  });
+
+  it('goes to a found match and hands the notice on', async () => {
+    const heard: string[] = [];
+    const notices = createNotices();
+    notices.subscribe((notice) => heard.push(notice.type));
+    const store = createStore(initialState(true));
+    startOnline(store, notices);
+    store.set({ status: 'ready', user });
+    await settle();
+    const matchId = '22222222-2222-4222-8222-222222222222';
+    net.opened[0]!.handlers.onNotice({
+      type: 'match.found',
+      matchId,
+      mode: 'random',
+      opponent: { username: 'Otro', wins: 0 },
+      readyDeadline: 0,
+    });
+    expect(store.get().activeMatchId).toBe(matchId);
+    expect(heard).toEqual(['match.found']);
+
+    store.set({ user: null });
+    expect(store.get().activeMatchId).toBeNull();
   });
 
   it('stops for good when a newer tab of the same user appears', async () => {

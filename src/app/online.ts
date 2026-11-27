@@ -9,11 +9,12 @@ import { connectRealtime } from '../net/realtime';
 import type { RealtimeConnection } from '../net/realtime';
 import { getSupabase } from '../net/supabase';
 import { loadAccount, refreshAccount } from './account';
+import type { Notices } from './notices';
 import type { Store } from './store';
 
 const NOBODY: ReadonlySet<string> = new Set();
 
-export function startOnline(store: Store): void {
+export function startOnline(store: Store, notices?: Notices): void {
   /** Who this tab announces; null when signed out or replaced by a newer tab. */
   let me: LobbyPresence | null = null;
   let userId: string | null = null;
@@ -74,8 +75,11 @@ export function startOnline(store: Store): void {
           store.set({ realtime: 'replaced', onlineIds: NOBODY });
           run(close);
         },
-        // Nothing acts on notices until there are matches (phase 6) and friends (phase 8).
-        onNotice: (notice) => console.info('Aviso', notice.type),
+        onNotice(notice) {
+          if (current !== generation) return;
+          if (notice.type === 'match.found') store.set({ activeMatchId: notice.matchId });
+          notices?.emit(notice);
+        },
       });
     });
   };
@@ -96,6 +100,8 @@ export function startOnline(store: Store): void {
     generation++;
     run(close);
     store.set({ realtime: id ? 'connecting' : 'off', onlineIds: NOBODY });
+    // A match belongs to the account that just left.
+    if (!id) store.set({ activeMatchId: null, cameraChecked: false });
     if (id) void signedIn(id);
   };
 

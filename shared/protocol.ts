@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { EndReason, MatchMode, MatchStatus } from './matchMachine.js';
+import type { Outcome } from './matchResult.js';
 import { PASSWORD_MAX, USERNAME_MAX } from './username.js';
 
 /** Wire format of the API. Validation of the username/password rules lives in shared/username.ts. */
@@ -34,11 +36,51 @@ export interface RegisterResponse {
 
 export interface MeResponse {
   user: UserDto;
-  /** Phase 6: lets the client return to a match after a reload. */
-  activeMatch: null;
+  /** Lets the client return to a match after a reload. */
+  activeMatch: { id: string } | null;
+  /** True only where the temporary development routes are on (never in production). */
+  devTools: boolean;
+}
+
+// --- Matches (Plan 04) ---
+
+/** A match as one of its players sees it. Times are in ms on the server clock. */
+export interface MatchDto {
+  id: string;
+  mode: MatchMode;
+  status: MatchStatus;
+  you: { ready: boolean; score: number; seq: number; final: boolean; left: boolean };
+  opponent: {
+    id: string;
+    username: string;
+    wins: number;
+    ready: boolean;
+    score: number;
+    /** When they left during the match, or null. */
+    leftAt: number | null;
+  };
+  readyDeadline: number;
+  startsAt: number | null;
+  endsAt: number | null;
+  result: Outcome | null;
+  endReason: EndReason | null;
+  /** My record now (it already includes this match once finished). */
+  stats: { wins: number; losses: number; draws: number };
+}
+
+/** Loose bound; the believable limit is applied by shared/scoreValidator.ts. */
+const reportedCount = z.int().min(0).max(100_000);
+export const scoreRequestSchema = z.object({ count: reportedCount, seq: z.int().positive() });
+export type ScoreRequest = z.infer<typeof scoreRequestSchema>;
+export const finalRequestSchema = z.object({ count: reportedCount });
+export type FinalRequest = z.infer<typeof finalRequestSchema>;
+export const devMatchRequestSchema = z.object({ opponent: z.string().min(1).max(USERNAME_MAX) });
+export interface DevMatchResponse {
+  matchId: string;
 }
 
 export const ERROR_CODES = [
+  'match_busy',
   'invalid_username',
   'weak_password',
   'username_taken',

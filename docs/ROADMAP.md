@@ -153,18 +153,37 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 - Partida forzada solo en desarrollo (`POST /api/dev/match`) para probar sin cola ni amigos.
 - Pendiente de la Fase 5: reemplazar `public.is_match_player` (migración nueva) para que consulte `matches`; ampliar `scripts/check-realtime.ts` (los dos jugadores entran a `match:<id>`, un tercero no); unirse a `match:<id>` en el cliente y usar `notify.ts` desde las rutas.
 
+**Cómo quedó (código terminado; falta aplicar la migración en producción, desplegar y probar en dos laptops)**
+- **Antes de desplegar hay que aplicar `0004_matches.sql`** (desarrollo y producción): sin la tabla `matches`, `GET /api/me` falla y nadie puede entrar.
+- `0004_matches.sql` aplicada en desarrollo; `npm run check:realtime` pasa completo: los dos jugadores entran a `match:<id>` y se ven, el conteo en vivo llega al rival y un tercero no entra. Falta aplicarla en producción.
+- Partida de prueba: con `ENABLE_DEV_ROUTES=true` (en `.env.local` o en el entorno *Preview* de Vercel; en producción se ignora), Inicio muestra "Partida de prueba" después de pasar "Revisar cámara". En producción no hay forma de crear partidas hasta la Fase 7.
+- `MAX_COUNT_RATE` = 4.5 por segundo (la serie más rápida de `tests/fixtures/` mantiene 3 por segundo) más un margen de 5 (`shared/gameRules.ts`).
+- Un usuario solo puede estar en una partida sin terminar: dos índices parciales y, al crearla, bloqueo de los dos perfiles.
+- El conteo final se acepta como tal desde 1 s antes del final, por el error del reloj del cliente.
+- Quien se queda callado en los últimos 10 s **no** cuenta como abandono (los 10 s no se completan dentro de la partida): se usa su último conteo y puede ganar. El botón Salir sí cuenta siempre.
+- La cámara y el detector quedan abiertos entre la revisión, la batalla y los menús (la luz de la cámara sigue encendida) hasta cerrar sesión o salir de Práctica.
+- La presencia de `lobby` sigue anunciando siempre `idle` (la usa la Fase 8).
+- El historial de partidas del perfil (`GET /api/matches`, Planes 01 y 07) no está asignado a ninguna fase y no se hizo.
+- Comprobado en el navegador contra una base de datos en memoria, un Supabase simulado (sin Realtime), una cámara simulada y un rival automático: revisión de cámara, batalla, aviso de abandono, confirmación de salida, volver tras recargar, resultados y Práctica. Sin Realtime la partida avanza igual con las respuestas de la API.
+
 **Criterios de aceptación**
 - [ ] En dos laptops, el 3-2-1 y el "¡YA!" salen al mismo tiempo a simple vista.
 - [ ] El conteo del rival se ve con menos de 1 s de retraso; a los 60 s los dos ven el mismo resultado.
-- [ ] Six sevens hechos durante el 3-2-1 o después del final no cuentan.
-- [ ] 15 contra 15 es empate y los dos suman un empate.
+- [x] Six sevens hechos durante el 3-2-1 o después del final no cuentan.
+  - Resultado: grabaciones reales reproducidas dentro de una ventana de partida simulada (`tests/core/match.test.ts`) y el servidor rechaza conteos fuera de la partida (`tests/shared/matchMachine.test.ts`).
+- [x] 15 contra 15 es empate y los dos suman un empate.
+  - Resultado: partida completa contra la API con PGlite (`tests/server/matches.test.ts`).
 - [ ] Recargar a media partida vuelve a la partida con mi conteo.
+  - En el navegador simulado se volvió a la partida; que se conserve el conteo está probado solo en `tests/core/match.test.ts`.
 - [ ] El rival abandona con 12: me sale el aviso, sigo hasta los 60 s; con 13 o más gano, con 12 o menos empate.
+  - El resultado está probado (`matchMachine`, `matchResult`, API) y el aviso se vio con un rival automático. Falta con dos personas.
 - [ ] Práctica funciona igual que antes y los fps de inferencia en partida no bajan más de 2.
+  - Las pruebas de Práctica siguen en verde; los fps se miden en la laptop objetivo.
 
 ## Fase 7 — Batalla aleatoria
 **Planes:** 05 (parte B: cola), 07 (botón Batalla aleatoria, Buscando rival).
 - `shared/userActivity.ts`, `shared/queueRules.ts`, tabla `queue_entries`, emparejamiento con candado y latido.
+- Pendiente de la Fase 6: quitar la partida de prueba (`src/ui/components/devMatch.ts`, `server/routes/dev.ts`, `devTools` en `/api/me`, `ENABLE_DEV_ROUTES`); "Batalla aleatoria" pasa por `#/camara` y "Continuar" debe seguir hacia la cola; agregar "Otra batalla aleatoria" en Resultados.
 
 **Criterios de aceptación**
 - [ ] Dos personas pulsan "Batalla aleatoria" y en menos de 2 s les sale su rival.
@@ -176,6 +195,7 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 **Planes:** 02 (amigos), 05 (parte A: invitaciones), 07 (Buscar, Amigos, ventanas de invitación, Retar, Revancha).
 - `shared/friendRules.ts`, `shared/inviteRules.ts`, tablas `friend_requests`, `friendships`, `battle_invites`.
 - Avisos en vivo de solicitudes y retos.
+- Pendiente de la Fase 6: botón "Revancha" en Resultados; anunciar `queue` y `match` en la presencia de `lobby`.
 - Pendiente de la Fase 5: limitar el punto de en línea a los amigos (`onlineUserIds` en `shared/presence.ts`) y agregar los avisos `friend.*` y `battle.*` a `userNoticeSchema`.
 - La migración `0002_friends.sql` se aplicará después de la `0003`: pegarla en el editor SQL (con `supabase db push` haría falta `--include-all`).
 
@@ -190,6 +210,7 @@ Quien implemente una fase sigue estos pasos sin esperar más instrucciones.
 **Planes:** 08 (seguridad y trampas).
 - Límites contra spam (`rate_limits`), partidas marcadas `flagged`, borrar cuenta, palabras prohibidas en nombres.
 - Revisión de seguridad completa.
+- Pendiente de la Fase 6: al borrar una cuenta, las partidas del rival deben quedar como "Jugador eliminado" (hoy `matches` borra en cascada).
 
 **Criterios de aceptación**
 - [ ] `POST /score { count: 500 }` a los 5 s queda recortado y la partida marcada.

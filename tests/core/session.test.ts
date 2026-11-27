@@ -64,6 +64,16 @@ describe('session: counter reset (D19)', () => {
     expect(state.player.cycle.count).toBe(10);
   });
 
+  it('keeps the count for good when the automatic reset is off (a match)', () => {
+    let state = run(tenCycles).state;
+    for (const { t, persons } of nobody(end, ABSENT_RESET_MS * 2)) {
+      const step = stepSession(state, persons[0] ?? null, t, { autoReset: false });
+      expect(step.autoReset).toBe(false);
+      state = step.state;
+    }
+    expect(state.player.cycle.count).toBe(10);
+  });
+
   it('autoResetInMs counts down only while someone has a count and nobody is there', () => {
     const counted = run(tenCycles).state;
     expect(autoResetInMs(counted, end)).toBeNull();

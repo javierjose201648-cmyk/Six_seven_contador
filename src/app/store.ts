@@ -11,6 +11,12 @@ export interface AppState {
   onlineIds: ReadonlySet<string>;
   /** Grows after catching up from a lost connection: screens reload what they show. */
   syncCount: number;
+  /** The unfinished match I am in: the router takes me to it. */
+  activeMatchId: string | null;
+  /** The temporary development routes are on. */
+  devTools: boolean;
+  /** The camera passed its check during this visit. */
+  cameraChecked: boolean;
 }
 
 export const initialState = (browserOnline: boolean): AppState => ({
@@ -20,6 +26,9 @@ export const initialState = (browserOnline: boolean): AppState => ({
   realtime: 'off',
   onlineIds: new Set(),
   syncCount: 0,
+  activeMatchId: null,
+  devTools: false,
+  cameraChecked: false,
 });
 
 type Listener = (state: AppState) => void;
